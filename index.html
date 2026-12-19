@@ -1455,6 +1455,9 @@
           setVoiceModeState("speaking", "Speaking", "Tap the mic to interrupt.");
           await speaker.done;
           if (!voiceModeActive || run !== voiceModeRun) return;
+          // Brief pause so the tail of Yapper's own voice isn't picked up as your next question.
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          if (!voiceModeActive || run !== voiceModeRun) return;
         } else {
           // Nothing to speak (e.g. voice failed): don't spin; wait for a tap.
           setVoiceModeState("idle", "Tap to talk", "The voice is resting. Check the chat view for the reply.");
