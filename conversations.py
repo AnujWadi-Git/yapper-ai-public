@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models import Conversation, Message
@@ -39,7 +39,7 @@ async def get_owned_conversation(
         return None
 
     conversation = await db.get(Conversation, conversation_uuid)
-    if conversation is None or str(conversation.user_id) != user_id:
+    if conversation is None or str(conversation.user_id) != user_id or conversation.deleted_at is not None:
         return None
     return conversation
 
@@ -86,3 +86,14 @@ async def count_user_messages_today(db: AsyncSession, user_id: str) -> int:
         )
     )
     return result.scalar_one()
+
+
+async def delete_conversation(db: AsyncSession, conversation: Conversation) -> None:
+    """Erase a chat's content. Message rows are kept (emptied) so they still count toward the daily limit."""
+    await db.execute(update(Message).where(Message.conversation_id == conversation.id).values(content=""))
+    conversation.title = "Deleted conversation"
+    conversation.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+async def messages_left_today(db: AsyncSession, user_id: str) -> int:
+    return max(0, DAILY_MESSAGE_LIMIT - await count_user_messages_today(db, user_id))

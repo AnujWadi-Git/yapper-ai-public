@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -179,6 +180,21 @@ SYSTEM_PROMPT = (
     "Ask a short follow-up question only when it really helps. "
     "If you are unsure, say so plainly instead of making things up."
 )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """Unknown page in a browser -> the app shell with status 404 (it shows a real 404 view).
+    Everything else (API errors, our own 404s like 'Conversation not found.') stays JSON."""
+    wants_html = "text/html" in request.headers.get("accept", "")
+    if exc.status_code == 404 and exc.detail == "Not Found" and request.method == "GET" and wants_html:
+        return FileResponse(BASE_DIR / "index.html", status_code=404)
+    return Response(
+        content=json.dumps({"detail": exc.detail}),
+        status_code=exc.status_code,
+        media_type="application/json",
+        headers=getattr(exc, "headers", None) or None,
+    )
 
 
 @app.get("/")
@@ -433,9 +449,16 @@ async def chat_stream(
             conversations.save_message(session, conversation_id, "user", user_text)
             conversations.save_message(session, conversation_id, "assistant", reply)
             await session.commit()
+            left = await conversations.messages_left_today(session, user_id)
 
         yield _sse(
-            {"type": "final", "reply": reply, "tools_used": tools_used, "conversation_id": str(conversation_id)}
+            {
+                "type": "final",
+                "reply": reply,
+                "tools_used": tools_used,
+                "conversation_id": str(conversation_id),
+                "messages_left": left,
+            }
         )
 
     return StreamingResponse(
@@ -451,13 +474,34 @@ async def list_conversations(
 ):
     result = await db.execute(
         select(Conversation)
-        .where(Conversation.user_id == uuid.UUID(user_id))
+        .where(Conversation.user_id == uuid.UUID(user_id), Conversation.deleted_at.is_(None))
         .order_by(Conversation.created_at.desc())
     )
     return [
         ConversationSummary(id=str(c.id), title=c.title, created_at=c.created_at)
         for c in result.scalars().all()
     ]
+
+
+@app.delete("/conversations/{conversation_id}", status_code=204)
+async def delete_conversation(
+    conversation_id: str,
+    user_id: str = Depends(auth.get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    conversation = await conversations.get_owned_conversation(db, conversation_id, user_id)
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    await conversations.delete_conversation(db, conversation)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@app.get("/usage")
+async def usage(user_id: str = Depends(auth.get_current_user_id), db: AsyncSession = Depends(get_db)):
+    """How many messages the signed-in user has left today."""
+    left = await conversations.messages_left_today(db, user_id)
+    return {"limit": conversations.DAILY_MESSAGE_LIMIT, "left": left}
 
 
 @app.get("/conversations/{conversation_id}/messages", response_model=list[MessageOut])

@@ -36,6 +36,9 @@ class Conversation(Base):
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="New conversation")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+    # Set when a user deletes the chat. The text is erased but the (now empty) message rows stay,
+    # so the daily message limit can't be reset by deleting chats.
+    deleted_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="conversations")
     messages: Mapped[list["Message"]] = relationship(
