@@ -249,3 +249,13 @@ Free-tier facts (from the providers' own docs, Dec 2026; they change often, so c
 
 Model names get retired: if a provider's logs show `HTTP 404`, set its `*_MODEL` variable to a current model. The startup log lists
 the active providers and models.
+
+## Keeping the free servers awake
+
+- **Render** sleeps a free web service after 15 minutes without traffic. `.github/workflows/keep-awake.yml` pings `/healthz`
+  every 5 minutes. GitHub may delay scheduled runs, so for a tighter guarantee also add a free external pinger:
+  [UptimeRobot](https://uptimerobot.com) or [cron-job.org](https://cron-job.org) hitting
+  `https://yapper-ai-public.onrender.com/healthz` every 5 minutes.
+- **Supabase** pauses an idle free project after about a week; the same `/healthz` ping touches the database.
+- **Render's free hours:** a free workspace gets about 750 instance-hours a month. One always-on service uses about 720, so
+  this only fits if it is the only free web service in the workspace.
