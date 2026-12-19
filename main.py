@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import auth
@@ -142,13 +143,25 @@ async def signup(
 
     email = payload.email.strip().lower()
 
+    # Deliberately vague: don't confirm whether an email is already registered.
+    signup_failed = HTTPException(
+        status_code=400,
+        detail="We couldn't create an account with those details. "
+        "If you've signed up before, try logging in instead.",
+    )
+
     existing = await db.scalar(select(User).where(User.email == email))
     if existing:
-        raise HTTPException(status_code=400, detail="An account with that email already exists.")
+        raise signup_failed
 
     user = User(email=email, password_hash=auth.hash_password(payload.password))
     db.add(user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Two signups for the same email raced past the check above.
+        await db.rollback()
+        raise signup_failed
     await db.refresh(user)
 
     auth.set_session_cookie(response, auth.create_access_token(str(user.id)))
