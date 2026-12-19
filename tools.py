@@ -11,7 +11,10 @@ that can take minutes does not belong here.
 import ast
 import json
 import operator
+import os
+import time
 from datetime import datetime, timezone
+from threading import Lock
 
 import httpx
 
@@ -34,13 +37,24 @@ TOOL_SPECS = [
         "type": "function",
         "function": {
             "name": "get_weather",
-            "description": "Get the current weather for a location by name (city, town, etc.).",
+            "description": (
+                "Get the weather from AccuWeather. ALWAYS use this tool for any question about the weather, "
+                "temperature, rain, wind, or conditions; never answer weather questions from memory. "
+                "Returns current conditions, and today's high/low and outlook if include_forecast is true."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "location": {
                         "type": "string",
-                        "description": "Plain place name only, e.g. 'Paris' or 'St. Louis' (no state or country suffix).",
+                        "description": "City name, optionally with state or country, e.g. 'Phoenix, AZ' or 'Paris'.",
+                    },
+                    "include_forecast": {
+                        "type": "boolean",
+                        "description": (
+                            "Set true if the user asks about later today, tonight, or today's high/low or outlook. "
+                            "Leave false for 'what's it like right now'."
+                        ),
                     },
                 },
                 "required": ["location"],
@@ -134,38 +148,153 @@ def _get_current_time() -> str:
     return now.strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
-def _get_weather(location: str) -> str:
-    # Uses the free open-meteo geocoding + forecast APIs (no API key required).
-    with httpx.Client(timeout=15) as client:
-        geo = client.get(
-            "https://geocoding-api.open-meteo.com/v1/search",
-            params={"name": location, "count": 1},
-        ).json()
-        results = geo.get("results") or []
-        if not results:
-            return f"No location found matching '{location}'."
+# --- Weather: AccuWeather, always ---
+#
+# AccuWeather's free developer key allows ~50 calls/day in total, so: location
+# lookups are cached for good, weather results for 15 minutes, and a daily call
+# counter stops us before the quota is gone. If AccuWeather can't answer we say
+# so; we deliberately do NOT fall back to a different weather source.
 
-        place = results[0]
-        forecast = client.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": place["latitude"],
-                "longitude": place["longitude"],
-                "current_weather": True,
-            },
-        ).json()
+ACCUWEATHER_BASE = "https://dataservice.accuweather.com"
+ACCUWEATHER_DAILY_CALL_BUDGET = int(os.getenv("ACCUWEATHER_DAILY_CALL_BUDGET", "45"))
+_WEATHER_CACHE_SECONDS = 15 * 60
 
-    current = forecast.get("current_weather") or {}
-    if not current:
-        return f"Weather data unavailable for '{location}'."
+# Tests inject an httpx.MockTransport here; None means a real network client.
+_accuweather_transport: httpx.BaseTransport | None = None
 
-    name = place.get("name", location)
-    country = place.get("country", "")
-    where = f"{name}, {country}".strip(", ")
-    return (
-        f"Weather in {where}: {current.get('temperature')}°C, "
-        f"wind {current.get('windspeed')} km/h."
-    )
+_aw_lock = Lock()
+_aw_locations: dict[str, tuple[str, str]] = {}  # normalized query -> (location key, display name)
+_aw_cache: dict[tuple[str, bool], tuple[float, str]] = {}  # (location key, forecast?) -> (expires, text)
+_aw_calls: dict[str, int] = {}  # UTC date -> calls made
+
+
+class _AccuWeatherUnavailable(Exception):
+    """Carries a message that is safe to hand to the LLM (never contains the key)."""
+
+
+def _aw_get(client: httpx.Client, path: str, api_key: str, **params) -> object:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _aw_lock:
+        if _aw_calls.get(today, 0) >= ACCUWEATHER_DAILY_CALL_BUDGET:
+            raise _AccuWeatherUnavailable(
+                "AccuWeather's daily request limit has been reached, so the weather can't be fetched until tomorrow."
+            )
+        if today not in _aw_calls:
+            _aw_calls.clear()  # a new day: forget yesterday's count
+        _aw_calls[today] = _aw_calls.get(today, 0) + 1
+
+    try:
+        response = client.get(f"{ACCUWEATHER_BASE}{path}", params={"apikey": api_key, "language": "en-us", **params})
+    except httpx.HTTPError:
+        raise _AccuWeatherUnavailable("AccuWeather could not be reached right now.")
+
+    if response.status_code in (401, 403):
+        print(f"[weather] AccuWeather rejected the API key (HTTP {response.status_code})")
+        raise _AccuWeatherUnavailable("The AccuWeather key on this server isn't working, so the weather is unavailable.")
+    if response.status_code in (429, 503):
+        raise _AccuWeatherUnavailable(
+            "AccuWeather's request limit has been reached, so the weather can't be fetched right now."
+        )
+    if response.status_code != 200:
+        print(f"[weather] AccuWeather returned HTTP {response.status_code}")
+        raise _AccuWeatherUnavailable("AccuWeather returned an error, so the weather is unavailable right now.")
+    try:
+        return response.json()
+    except ValueError:
+        raise _AccuWeatherUnavailable("AccuWeather returned an unreadable answer.")
+
+
+def _value(node: object, *path: str):
+    for key in path:
+        if not isinstance(node, dict):
+            return None
+        node = node.get(key)
+    return node
+
+
+def _get_weather(location: str, include_forecast: bool = False) -> str:
+    api_key = os.getenv("ACCUWEATHER_API_KEY", "").strip()
+    if not api_key:
+        return (
+            "Weather is unavailable because the AccuWeather key isn't set up on this server. "
+            "Tell the user you can't check the weather right now. Do not guess or use another source."
+        )
+
+    query = " ".join(str(location).split())
+    if not query:
+        return "No location was given. Ask the user which place they mean."
+    cache_key = query.lower()
+
+    try:
+        with httpx.Client(timeout=15, transport=_accuweather_transport) as client:
+            with _aw_lock:
+                known = _aw_locations.get(cache_key)
+            if known:
+                location_key, where = known
+            else:
+                found = _aw_get(client, "/locations/v1/cities/search", api_key, q=query)
+                if not isinstance(found, list) or not found:
+                    return f"AccuWeather has no location matching '{query}'. Ask the user to be more specific."
+                top = found[0]
+                location_key = str(top.get("Key", ""))
+                parts = [top.get("LocalizedName"), _value(top, "AdministrativeArea", "ID"), _value(top, "Country", "LocalizedName")]
+                where = ", ".join(str(part) for part in parts if part)
+                if not location_key:
+                    return f"AccuWeather has no location matching '{query}'."
+                with _aw_lock:
+                    _aw_locations[cache_key] = (location_key, where)
+
+            with _aw_lock:
+                cached = _aw_cache.get((location_key, include_forecast))
+            if cached and cached[0] > time.time():
+                return cached[1]
+
+            current = _aw_get(client, f"/currentconditions/v1/{location_key}", api_key, details="true")
+            if not isinstance(current, list) or not current:
+                return f"AccuWeather had no current conditions for {where}."
+            now = current[0]
+
+            temp_f, temp_c = _value(now, "Temperature", "Imperial", "Value"), _value(now, "Temperature", "Metric", "Value")
+            feels_f = _value(now, "RealFeelTemperature", "Imperial", "Value")
+            wind = _value(now, "Wind", "Speed", "Imperial", "Value")
+            wind_dir = _value(now, "Wind", "Direction", "English")
+            humidity = now.get("RelativeHumidity")
+
+            text = f"Weather in {where} (source: AccuWeather): {now.get('WeatherText', 'conditions unknown')}"
+            if temp_f is not None:
+                text += f", {round(temp_f)}°F ({round(temp_c)}°C)" if temp_c is not None else f", {round(temp_f)}°F"
+            if feels_f is not None:
+                text += f", feels like {round(feels_f)}°F"
+            if humidity is not None:
+                text += f", humidity {humidity}%"
+            if wind is not None:
+                text += f", wind {round(wind)} mph" + (f" from the {wind_dir}" if wind_dir else "")
+            if now.get("HasPrecipitation"):
+                text += f", {str(now.get('PrecipitationType') or 'precipitation').lower()} falling"
+            text += "."
+
+            if include_forecast:
+                forecast = _aw_get(client, f"/forecasts/v1/daily/1day/{location_key}", api_key, metric="false")
+                day = (_value(forecast, "DailyForecasts") or [None])[0] if isinstance(forecast, dict) else None
+                if day:
+                    high, low = _value(day, "Temperature", "Maximum", "Value"), _value(day, "Temperature", "Minimum", "Value")
+                    headline = _value(forecast, "Headline", "Text")
+                    text += " Today:"
+                    if high is not None and low is not None:
+                        text += f" high {round(high)}°F, low {round(low)}°F;"
+                    if _value(day, "Day", "IconPhrase"):
+                        text += f" day {str(_value(day, 'Day', 'IconPhrase')).lower()};"
+                    if _value(day, "Night", "IconPhrase"):
+                        text += f" night {str(_value(day, 'Night', 'IconPhrase')).lower()};"
+                    if headline:
+                        text += f" outlook: {headline}"
+                    text = text.rstrip(";") + "."
+
+            with _aw_lock:
+                _aw_cache[(location_key, include_forecast)] = (time.time() + _WEATHER_CACHE_SECONDS, text)
+            return text
+    except _AccuWeatherUnavailable as error:
+        return f"{error} Tell the user plainly. Do not guess the weather or use another source."
 
 
 def _search_wikipedia(query: str) -> str:
