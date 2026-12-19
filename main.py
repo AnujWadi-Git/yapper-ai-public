@@ -11,7 +11,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, EmailStr, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import auth
@@ -116,6 +116,17 @@ SYSTEM_PROMPT = (
 @app.get("/")
 def home():
     return FileResponse(BASE_DIR / "index.html")
+
+
+@app.get("/healthz")
+async def healthz(db: AsyncSession = Depends(get_db)):
+    """Touch the database. Used by the keep-awake workflow so Supabase's free
+    tier doesn't pause the project for inactivity. Returns no data."""
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:
+        raise HTTPException(status_code=503, detail="database unavailable")
+    return {"status": "ok"}
 
 
 @app.get("/favicon.ico")

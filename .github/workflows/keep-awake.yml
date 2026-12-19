@@ -1,0 +1,21 @@
+name: Keep Yapper AI awake
+
+# Supabase's free tier pauses a project after about a week without activity.
+# This pings /healthz (which runs a trivial DB query) every 3 days. It also
+# wakes the free-tier Render service. If the app or DB is down, the job fails
+# and GitHub emails the repo owner.
+on:
+  schedule:
+    - cron: "17 14 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /healthz (retries cover Render cold start)
+        run: |
+          curl --fail --silent --show-error \
+            --retry 5 --retry-delay 20 --retry-all-errors --max-time 60 \
+            https://yapper-ai-public.onrender.com/healthz
