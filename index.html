@@ -3,650 +3,365 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#09090d" />
   <title>Yapper AI</title>
   <style>
-    * {
-      box-sizing: border-box;
+    :root {
+      color-scheme: dark;
+      --bg: #09090d;
+      --panel: #101016;
+      --panel-2: #16161e;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --text: #ededf2;
+      --muted: #8d8d9c;
+      --a1: #7c5cff;
+      --a2: #ff5f8f;
+      --a3: #ffb86b;
+      --grad: linear-gradient(135deg, var(--a1), var(--a2) 55%, var(--a3));
+      --serif: "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
     }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
 
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f4f6f8;
-      color: #17202a;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app {
-      width: min(1100px, 100%);
-      margin: 0 auto;
-      padding: 24px;
-    }
+    button { font-family: inherit; cursor: pointer; border: 0; color: inherit; background: none; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
 
-    .topbar {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-
-    h1 {
-      margin: 0 0 6px;
-      font-size: 32px;
-    }
-
-    .subtitle {
-      margin: 0;
-      color: #52616f;
-    }
-
-    .account {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 14px;
-      color: #52616f;
-    }
-
-    .layout {
-      display: grid;
-      grid-template-columns: 220px 1fr 320px;
-      gap: 16px;
-      align-items: start;
-    }
-
-    .panel {
-      background: #ffffff;
-      border: 1px solid #d9e1e8;
-      border-radius: 8px;
-      padding: 16px;
-    }
-
-    /* --- Cold-start / connecting banner --- */
-
-    .boot-banner {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      background: #fff6e0;
-      border: 1px solid #e9d38f;
-      color: #6b5518;
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin-bottom: 16px;
-      font-size: 14px;
-    }
-
-    .boot-banner.visible {
-      display: flex;
-    }
-
-    /* --- Auth screen --- */
-
-    .auth-screen {
-      display: none;
-      max-width: 380px;
-      margin: 48px auto;
-    }
-
-    .auth-screen.visible {
-      display: block;
-    }
-
-    .auth-screen h2 {
-      margin-top: 0;
-    }
-
-    .auth-field {
-      margin-bottom: 12px;
-    }
-
-    .auth-field label {
-      display: block;
-      font-size: 13px;
-      color: #52616f;
-      margin-bottom: 4px;
-    }
-
-    .auth-field input {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid #c8d2dc;
-      border-radius: 8px;
-      font-size: 15px;
-    }
-
-    .auth-error {
-      color: #a33;
-      font-size: 14px;
-      min-height: 20px;
-      margin-bottom: 8px;
-    }
-
-    .auth-switch {
-      margin-top: 14px;
-      font-size: 14px;
-      color: #52616f;
-    }
-
-    .auth-switch a {
-      color: #1f7a8c;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-
-    /* --- Main app (hidden until authenticated) --- */
-
-    .main-app {
-      display: none;
-    }
-
-    .main-app.visible {
-      display: block;
-    }
-
-    /* --- Conversation sidebar --- */
-
-    .sidebar h3 {
-      margin: 0 0 10px;
-      font-size: 15px;
-    }
-
-    .new-chat-btn {
-      width: 100%;
-      margin-bottom: 10px;
-      background: #34495e;
-    }
-
-    .conversation-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      max-height: 480px;
-      overflow-y: auto;
-    }
-
-    .conversation-item {
-      padding: 8px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 13.5px;
-      color: #34495e;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .conversation-item:hover {
-      background: #eef2f5;
-    }
-
-    .conversation-item.active {
-      background: #dff2ff;
-      color: #17202a;
-    }
-
-    .conversation-empty {
-      color: #93a1ac;
-      font-size: 13px;
-    }
-
-    .chat-box {
-      min-height: 360px;
-      max-height: 520px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .message {
-      padding: 10px 12px;
-      border-radius: 8px;
-      line-height: 1.45;
-      white-space: pre-wrap;
-    }
-
-    .message.loading {
-      display: inline-flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .message.loading::after {
-      content: "";
-      width: 14px;
-      height: 14px;
-      border: 2px solid #9aa8b4;
-      border-top-color: #1f7a8c;
+    /* ---------- Orb (replaces the old cartoon avatar) ---------- */
+    .orb {
+      --size: 96px;
+      width: var(--size);
+      height: var(--size);
       border-radius: 50%;
-      animation: spin 800ms linear infinite;
-    }
-
-    .user {
-      align-self: flex-end;
-      background: #dff2ff;
-      max-width: 82%;
-    }
-
-    .bot {
-      align-self: flex-start;
-      background: #eef2f5;
-      max-width: 82%;
-    }
-
-    .controls {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      gap: 8px;
-    }
-
-    textarea {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #c8d2dc;
-      border-radius: 8px;
-      font-size: 16px;
-      font-family: inherit;
-      line-height: 1.4;
-      min-height: 48px;
-      max-height: 180px;
-      resize: vertical;
-    }
-
-    button {
-      border: 0;
-      border-radius: 8px;
-      padding: 0 14px;
-      font-size: 16px;
-      cursor: pointer;
-      background: #1f7a8c;
-      color: white;
-      min-height: 44px;
-    }
-
-    button.secondary {
-      background: #34495e;
-    }
-
-    button.link {
-      background: transparent;
-      color: #1f7a8c;
-      min-height: auto;
-      padding: 4px 8px;
-      font-size: 13px;
-    }
-
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .avatar {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      border-radius: 8px;
+      position: relative;
       background:
-        radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.22), transparent 34%),
-        linear-gradient(145deg, #16293a, #273949 58%, #ead8bf);
-      border: 1px solid #d9e1e8;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-
-    .portrait {
-      width: 82%;
-      height: 92%;
-      position: relative;
-      display: grid;
-      justify-items: center;
-      align-items: end;
-    }
-
-    .shoulders {
-      width: 78%;
-      height: 26%;
-      border-radius: 46% 46% 0 0;
-      background: linear-gradient(145deg, #315b78, #1e3e59);
-      position: absolute;
-      bottom: 0;
-      box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.14);
-    }
-
-    .neck {
-      width: 25%;
-      height: 20%;
-      border-radius: 0 0 999px 999px;
-      background: #c98f6f;
-      position: absolute;
-      bottom: 18%;
-      z-index: 1;
-    }
-
-    .ear {
-      width: 12%;
-      height: 18%;
-      border-radius: 999px;
-      background: #d8a07d;
-      position: absolute;
-      top: 34%;
-      z-index: 1;
-    }
-
-    .ear.left {
-      left: 18%;
-    }
-
-    .ear.right {
-      right: 18%;
-    }
-
-    .hair {
-      width: 58%;
-      height: 49%;
-      border-radius: 48% 48% 38% 38%;
-      background: linear-gradient(145deg, #202532, #10151f);
-      position: absolute;
-      top: 8%;
-      z-index: 1;
-      box-shadow: inset 0 10px 0 rgba(255, 255, 255, 0.04);
-    }
-
-    .hair::before {
-      content: "";
-      width: 56%;
-      height: 25%;
-      border-radius: 999px 999px 60% 60%;
-      background: #10151f;
-      position: absolute;
-      left: 3%;
-      top: 2%;
-      transform: rotate(-10deg);
-    }
-
-    .face {
-      width: 52%;
-      height: 58%;
-      border-radius: 44% 44% 48% 48%;
-      background: linear-gradient(145deg, #e2ad8a, #c98f6f);
-      position: relative;
-      margin-bottom: 24%;
-      z-index: 2;
-      box-shadow:
-        inset 0 -10px 0 rgba(0, 0, 0, 0.05),
-        0 16px 24px rgba(0, 0, 0, 0.16);
-      transition: transform 180ms ease;
-    }
-
-    .eye {
-      width: 9%;
-      height: 8%;
-      border-radius: 50%;
-      background: #101823;
-      position: absolute;
-      top: 40%;
-    }
-
-    .eye.left {
-      left: 29%;
-    }
-
-    .eye.right {
-      right: 29%;
-    }
-
-    .eyebrow {
-      width: 18%;
-      height: 3%;
-      border-radius: 999px;
-      background: #18202b;
-      position: absolute;
-      top: 32%;
-      transition: transform 180ms ease;
-    }
-
-    .eyebrow.left {
-      left: 24%;
-    }
-
-    .eyebrow.right {
-      right: 24%;
-    }
-
-    .nose {
-      width: 7%;
-      height: 17%;
-      border-radius: 999px;
-      border-right: 3px solid rgba(94, 52, 35, 0.28);
-      position: absolute;
-      left: 46%;
-      top: 43%;
-    }
-
-    .mouth {
-      width: 25%;
-      height: 5%;
-      border-radius: 0 0 999px 999px;
-      background: #7f2637;
-      position: absolute;
-      left: 37.5%;
-      top: 68%;
-      transition: all 120ms ease;
-      overflow: hidden;
-    }
-
-    .mouth::after {
-      content: "";
-      width: 100%;
-      height: 40%;
-      background: rgba(255, 152, 158, 0.72);
-      border-radius: 999px 999px 0 0;
-      position: absolute;
-      bottom: 0;
-      left: 0;
-    }
-
-    .avatar.speaking .face {
-      animation: talkHead 900ms ease-in-out infinite;
-    }
-
-    .avatar.speaking .mouth {
-      animation: talkMouth 260ms ease-in-out infinite;
-    }
-
-    .avatar.happy .mouth {
-      height: 8%;
-      border-radius: 0 0 999px 999px;
-      top: 67%;
-    }
-
-    .avatar.thinking .mouth {
-      width: 18%;
-      height: 3%;
-      left: 41%;
-      top: 70%;
-      border-radius: 999px;
-    }
-
-    .avatar.thinking .eyebrow.left {
-      transform: rotate(-10deg) translateY(-3px);
-    }
-
-    .avatar.thinking .eyebrow.right {
-      transform: rotate(10deg) translateY(-3px);
-    }
-
-    .avatar.serious .mouth {
-      height: 3%;
-      border-radius: 999px;
-      top: 70%;
-    }
-
-    .avatar.excited .face {
-      transform: scale(1.03);
-    }
-
-    .avatar.excited .mouth {
-      width: 30%;
-      height: 11%;
-      left: 35%;
-      top: 65%;
-      border-radius: 0 0 999px 999px;
-    }
-
-    @keyframes talkMouth {
-      0%, 100% {
-        height: 4%;
-        top: 69%;
-      }
-      50% {
-        height: 14%;
-        top: 63%;
-      }
-    }
-
-    @keyframes talkHead {
-      0%, 100% {
-        transform: translateY(0);
-      }
-      50% {
-        transform: translateY(-2%);
-      }
-    }
-
-    .status {
-      margin-top: 12px;
-      min-height: 22px;
-      color: #52616f;
-      font-size: 14px;
-      line-height: 1.4;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .status.hidden {
-      display: none;
-    }
-
-    .spinner {
-      width: 14px;
-      height: 14px;
-      border: 2px solid #c8d2dc;
-      border-top-color: #1f7a8c;
-      border-radius: 50%;
-      animation: spin 800ms linear infinite;
+        radial-gradient(circle at 30% 28%, rgba(255,255,255,.85), rgba(255,255,255,0) 32%),
+        conic-gradient(from 210deg, var(--a1), var(--a2), var(--a3), var(--a1));
+      box-shadow: 0 0 calc(var(--size) * .55) rgba(124, 92, 255, .45),
+                  inset 0 0 calc(var(--size) * .25) rgba(255,255,255,.18);
+      animation: orbFloat 6s ease-in-out infinite;
       flex: 0 0 auto;
     }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
+    .orb::after {
+      content: "";
+      position: absolute; inset: -14%;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.12);
+      opacity: 0;
     }
+    .orb.speaking { animation: orbTalk 900ms ease-in-out infinite; }
+    .orb.speaking::after { animation: orbRing 1.4s ease-out infinite; }
+    .orb.sm { --size: 28px; animation: none; box-shadow: 0 0 14px rgba(124,92,255,.35); }
+    .orb.nav { --size: 26px; animation: none; box-shadow: 0 0 14px rgba(124,92,255,.4); }
+    .orb.sm.speaking, .orb.nav.speaking { animation: orbTalk 900ms ease-in-out infinite; }
+    @keyframes orbFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+    @keyframes orbTalk { 0%,100% { transform: scale(1) } 50% { transform: scale(1.1) } }
+    @keyframes orbRing { 0% { opacity: .7; transform: scale(.9) } 100% { opacity: 0; transform: scale(1.5) } }
 
-    @media (max-width: 900px) {
-      .layout {
-        grid-template-columns: 1fr;
-      }
+    /* ---------- Cold start banner ---------- */
+    .boot-banner {
+      display: none;
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 50;
+      align-items: center; gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--line-strong);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13.5px; color: var(--muted);
+      box-shadow: 0 10px 40px rgba(0,0,0,.5);
+      max-width: calc(100% - 24px);
+    }
+    .boot-banner.visible { display: flex; }
+    .spinner {
+      width: 14px; height: 14px; flex: 0 0 auto;
+      border: 2px solid var(--line-strong);
+      border-top-color: var(--a2);
+      border-radius: 50%;
+      animation: spin 800ms linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg) } }
 
-      .sidebar {
-        order: 3;
-      }
+    /* ---------- Auth ---------- */
+    .auth-screen {
+      display: none;
+      min-height: 100dvh;
+      padding: 32px 20px;
+      align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+      background:
+        radial-gradient(60% 50% at 20% 10%, rgba(124,92,255,.22), transparent 60%),
+        radial-gradient(50% 45% at 85% 85%, rgba(255,95,143,.18), transparent 60%),
+        var(--bg);
+    }
+    .auth-screen.visible { display: flex; }
+    .auth-wrap { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .02em; margin-bottom: 28px; color: var(--muted); }
+    .auth-headline {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(40px, 8vw, 64px);
+      line-height: 1.02; letter-spacing: -.02em;
+      margin: 18px 0 10px;
+    }
+    .auth-headline em { font-style: italic; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .auth-sub { color: var(--muted); margin: 0 0 28px; font-size: 16px; line-height: 1.5; }
+    .auth-card {
+      width: 100%; text-align: left;
+      background: rgba(22,22,30,.72);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.45);
+    }
+    .auth-card h2 { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
+    .auth-field { margin-bottom: 12px; }
+    .auth-field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+    .auth-field input {
+      width: 100%; padding: 13px 14px;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      color: var(--text); font-size: 15px; font-family: inherit;
+      outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    .auth-field input:focus { border-color: var(--a1); box-shadow: 0 0 0 3px rgba(124,92,255,.25); }
+    .auth-error { color: #ff7a90; font-size: 13.5px; min-height: 18px; margin-bottom: 8px; }
+    .btn-primary {
+      width: 100%; padding: 13px 16px;
+      border-radius: 12px; font-size: 15px; font-weight: 600;
+      color: #fff; background: var(--grad);
+      transition: transform .1s, filter .15s;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: scale(.985); }
+    .auth-switch { margin-top: 16px; font-size: 14px; color: var(--muted); text-align: center; }
+    .auth-switch a { color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-      .controls {
-        grid-template-columns: 1fr;
-      }
+    /* ---------- App shell ---------- */
+    .main-app { display: none; height: 100dvh; }
+    .main-app.visible { display: grid; grid-template-columns: 272px 1fr; }
 
-      button {
-        width: 100%;
-      }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      display: flex; flex-direction: column;
+      padding: 14px 12px;
+      min-height: 0;
+    }
+    .side-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; font-weight: 600; font-size: 16px; }
+    .new-chat-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 11px 12px; margin-bottom: 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px; font-size: 14px; font-weight: 500;
+      transition: background .15s;
+    }
+    .new-chat-btn:hover { background: var(--panel-2); }
+    .side-label { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 10px 8px; }
+    .conversation-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+    .conversation-item {
+      padding: 9px 10px; border-radius: 10px;
+      font-size: 14px; color: #c9c9d4; cursor: pointer;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .conversation-item:hover { background: var(--panel-2); }
+    .conversation-item.active { background: var(--panel-2); color: var(--text); box-shadow: inset 2px 0 0 var(--a1); }
+    .conversation-empty { color: var(--muted); font-size: 13px; padding: 6px 10px; }
+    .account {
+      margin-top: 10px; padding: 12px 10px 4px;
+      border-top: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 13px; color: var(--muted);
+    }
+    #accountEmail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .link-btn { font-size: 13px; color: var(--text); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line-strong); }
+    .link-btn:hover { background: var(--panel-2); }
+
+    .chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative;
+      background: radial-gradient(70% 40% at 50% 0%, rgba(124,92,255,.10), transparent 70%), var(--bg); }
+    .chat-top {
+      display: none; align-items: center; gap: 10px;
+      padding: 12px 14px; border-bottom: 1px solid var(--line);
+    }
+    .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
+    .icon-btn:hover { background: var(--panel-2); color: var(--text); }
+
+    .chat-box { flex: 1; overflow-y: auto; padding: 28px 20px 12px; scroll-behavior: smooth; }
+    .chat-inner { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-height: 100%; }
+
+    .msg { display: flex; gap: 14px; line-height: 1.65; font-size: 15.5px; animation: rise .25s ease both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+    .msg.user { justify-content: flex-end; }
+    .msg.user .bubble {
+      background: var(--panel-2); border: 1px solid var(--line);
+      padding: 11px 16px; border-radius: 20px 20px 6px 20px;
+      max-width: 82%; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .msg.bot .body { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 2px; }
+    .msg.bot .orb.sm { margin-top: 2px; }
+    .body strong { font-weight: 650; }
+    .body code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; background: var(--panel-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+    .body pre { white-space: pre; overflow-x: auto; background: #0d0d13; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+    .body pre code { background: none; border: 0; padding: 0; font-size: 13.5px; }
+    .tool-chip { display: flex; width: fit-content; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 10px; border-radius: 999px; font-size: 12px; color: var(--muted); border: 1px solid var(--line-strong); }
+
+    .typing { display: inline-flex; gap: 5px; padding: 10px 0; }
+    .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out; }
+    .typing span:nth-child(2) { animation-delay: .15s }
+    .typing span:nth-child(3) { animation-delay: .3s }
+    @keyframes blink { 0%,80%,100% { opacity: .25; transform: scale(.8) } 40% { opacity: 1; transform: scale(1) } }
+
+    /* ---------- Welcome / empty state ---------- */
+    .welcome { margin: auto; text-align: center; padding: 6vh 0 2vh; display: flex; flex-direction: column; align-items: center; animation: rise .4s ease both; }
+    .welcome h1 {
+      font-family: var(--serif); font-weight: 400;
+      font-size: clamp(38px, 6.5vw, 62px);
+      line-height: 1.04; letter-spacing: -.02em;
+      margin: 26px 0 8px;
+    }
+    .welcome h1 em { font-style: italic; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .welcome p { color: var(--muted); margin: 0 0 30px; font-size: 16px; }
+    .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(620px, 100%); }
+    .chip {
+      text-align: left; padding: 14px 16px; border-radius: 16px;
+      background: var(--panel); border: 1px solid var(--line);
+      font-size: 14px; color: #cfcfda; line-height: 1.35;
+      transition: transform .12s, border-color .15s, background .15s;
+    }
+    .chip b { display: block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .chip:hover { transform: translateY(-2px); border-color: var(--line-strong); background: var(--panel-2); }
+
+    /* ---------- Composer ---------- */
+    .composer-wrap { padding: 8px 20px 18px; }
+    .composer {
+      width: min(760px, 100%); margin: 0 auto;
+      display: flex; align-items: flex-end; gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--line-strong);
+      border-radius: 28px; padding: 8px 8px 8px 20px;
+      box-shadow: 0 14px 50px rgba(0,0,0,.45);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .composer:focus-within { border-color: rgba(124,92,255,.7); box-shadow: 0 14px 50px rgba(0,0,0,.45), 0 0 0 3px rgba(124,92,255,.18); }
+    .composer textarea {
+      flex: 1; resize: none; border: 0; outline: none; background: transparent;
+      color: var(--text); font-family: inherit; font-size: 16px; line-height: 1.5;
+      padding: 9px 0; max-height: 180px; min-height: 26px;
+    }
+    .composer textarea::placeholder { color: var(--muted); }
+    .round-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; transition: background .15s, transform .1s; }
+    .mic-btn { color: var(--muted); }
+    .mic-btn:hover:not(:disabled) { background: rgba(255,255,255,.07); color: var(--text); }
+    .mic-btn.listening { color: #fff; background: var(--a2); animation: orbTalk 900ms ease-in-out infinite; }
+    .send-btn { background: var(--grad); color: #fff; }
+    .send-btn:hover:not(:disabled) { filter: brightness(1.1); }
+    .send-btn:active:not(:disabled) { transform: scale(.93); }
+    .footnote { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+    .status { display: none; }
+    .overlay { display: none; }
+
+    @media (max-width: 860px) {
+      .main-app.visible { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; inset: 0 auto 0 0; width: 292px; z-index: 40; transform: translateX(-100%); transition: transform .22s ease; box-shadow: 20px 0 60px rgba(0,0,0,.6); }
+      .main-app.sidebar-open .sidebar { transform: none; }
+      .main-app.sidebar-open .overlay { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); }
+      .chat-top { display: flex; }
+      .chips { grid-template-columns: 1fr; }
+      .chat-box { padding-top: 18px; }
     }
   </style>
 </head>
 <body>
-  <main class="app">
-    <div class="topbar">
-      <div>
-        <h1>Yapper AI</h1>
-        <p class="subtitle">Type or talk. Yapper replies and speaks using your browser's voice.</p>
+  <div id="bootBanner" class="boot-banner">
+    <span class="spinner"></span>
+    <span id="bootBannerText">Connecting to Yapper...</span>
+  </div>
+
+  <!-- Auth screen: shown until a session cookie is confirmed -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-wrap">
+      <div class="orb"></div>
+      <h1 class="auth-headline">Talk to <em>Yapper.</em></h1>
+      <p class="auth-sub">An AI that answers from live sources and talks back. Type, or just say it.</p>
+      <div class="auth-card">
+        <h2 id="authTitle">Log in</h2>
+        <div id="authError" class="auth-error"></div>
+        <div class="auth-field">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+        </div>
+        <div class="auth-field">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button id="authSubmit" class="btn-primary">Log in</button>
+        <div class="auth-switch">
+          <span id="authSwitchPrompt">Don't have an account?</span>
+          <a id="authSwitchLink">Sign up</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main app: shown once authenticated -->
+  <section id="mainApp" class="main-app">
+    <div id="overlay" class="overlay"></div>
+
+    <aside class="sidebar">
+      <div class="side-brand"><div class="orb nav" id="avatar"></div> Yapper AI</div>
+      <button id="newChatButton" class="new-chat-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        New chat
+      </button>
+      <div class="side-label">Recent</div>
+      <div id="conversationList" class="conversation-list">
+        <div class="conversation-empty">No conversations yet.</div>
       </div>
       <div id="account" class="account" style="display: none;">
         <span id="accountEmail"></span>
-        <button id="logoutButton" class="link">Log out</button>
+        <button id="logoutButton" class="link-btn">Log out</button>
       </div>
-    </div>
+    </aside>
 
-    <div id="bootBanner" class="boot-banner">
-      <span class="spinner"></span>
-      <span id="bootBannerText">Connecting to Yapper...</span>
-    </div>
-
-    <!-- Auth screen: shown until a session cookie is confirmed -->
-    <section id="authScreen" class="auth-screen panel">
-      <h2 id="authTitle">Log in</h2>
-      <div id="authError" class="auth-error"></div>
-      <div class="auth-field">
-        <label for="authEmail">Email</label>
-        <input id="authEmail" type="email" autocomplete="email" />
+    <main class="chat-pane">
+      <div class="chat-top">
+        <button id="menuButton" class="icon-btn" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <strong>Yapper AI</strong>
       </div>
-      <div class="auth-field">
-        <label for="authPassword">Password</label>
-        <input id="authPassword" type="password" autocomplete="current-password" />
-      </div>
-      <button id="authSubmit" style="width: 100%;">Log in</button>
-      <div class="auth-switch">
-        <span id="authSwitchPrompt">Don't have an account?</span>
-        <a id="authSwitchLink">Sign up</a>
-      </div>
-    </section>
 
-    <!-- Main app: shown once authenticated -->
-    <section id="mainApp" class="main-app">
-      <div class="layout">
-        <aside class="panel sidebar">
-          <h3>Conversations</h3>
-          <button id="newChatButton" class="new-chat-btn">+ New chat</button>
-          <div id="conversationList" class="conversation-list">
-            <div class="conversation-empty">No conversations yet.</div>
-          </div>
-        </aside>
+      <div id="chatBox" class="chat-box"><div id="chatInner" class="chat-inner"></div></div>
 
-        <div class="panel">
-          <div id="chatBox" class="chat-box"></div>
-
-          <div class="controls">
-            <textarea id="messageInput" placeholder="Say something to Yapper... Use Shift+Enter for a new line."></textarea>
-            <button id="sendButton">Send</button>
-            <button id="micButton" class="secondary">Mic</button>
-          </div>
+      <div class="composer-wrap">
+        <div class="composer">
+          <textarea id="messageInput" rows="1" placeholder="Message Yapper..."></textarea>
+          <button id="micButton" class="round-btn mic-btn" aria-label="Speak">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+          <button id="sendButton" class="round-btn send-btn" aria-label="Send">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
         </div>
-
-        <aside class="panel">
-          <div id="avatar" class="avatar happy" aria-label="Animated Yapper human avatar">
-            <div class="portrait">
-              <div class="shoulders"></div>
-              <div class="neck"></div>
-              <div class="ear left"></div>
-              <div class="ear right"></div>
-              <div class="hair"></div>
-              <div class="face">
-                <div class="eyebrow left"></div>
-                <div class="eyebrow right"></div>
-                <div class="eye left"></div>
-                <div class="eye right"></div>
-                <div class="nose"></div>
-                <div class="mouth"></div>
-              </div>
-            </div>
-          </div>
-          <div id="chatStatus" class="status hidden"></div>
-        </aside>
+        <div class="footnote">Yapper can make mistakes. Replies are spoken with your browser's voice.</div>
       </div>
-    </section>
-  </main>
+      <div id="chatStatus" class="status hidden"></div>
+    </main>
+  </section>
 
   <script>
     const bootBanner = document.getElementById("bootBanner");
@@ -666,17 +381,20 @@
     const newChatButton = document.getElementById("newChatButton");
     const conversationList = document.getElementById("conversationList");
     const chatBox = document.getElementById("chatBox");
+    const chatInner = document.getElementById("chatInner");
     const messageInput = document.getElementById("messageInput");
     const sendButton = document.getElementById("sendButton");
     const micButton = document.getElementById("micButton");
     const avatar = document.getElementById("avatar");
     const chatStatus = document.getElementById("chatStatus");
+    const menuButton = document.getElementById("menuButton");
+    const overlay = document.getElementById("overlay");
 
     let authMode = "login"; // or "signup"
     let currentConversationId = null;
     let availableVoices = [];
 
-    // ---------- Voice (browser SpeechSynthesis only -- no server TTS cost) ----------
+// ---------- Voice (browser SpeechSynthesis only -- no server TTS cost) ----------
 
     function loadVoices() {
       if (!("speechSynthesis" in window)) return;
@@ -780,60 +498,137 @@
       speakChunk(0);
     }
 
-    function setExpression(text) {
-      const lower = text.toLowerCase();
-      avatar.classList.remove("happy", "thinking", "serious", "excited");
+    
+    // The orb has no facial expressions; kept so existing calls stay harmless.
+    function setExpression() {}
 
-      if (/[?!]{2,}/.test(text) || lower.includes("awesome") || lower.includes("great")) {
-        avatar.classList.add("excited");
-      } else if (lower.includes("sorry") || lower.includes("error") || lower.includes("can't") || lower.includes("cannot")) {
-        avatar.classList.add("serious");
-      } else if (lower.includes("maybe") || lower.includes("let's think") || lower.includes("question")) {
-        avatar.classList.add("thinking");
-      } else {
-        avatar.classList.add("happy");
-      }
-    }
-
-    function setChatStatus(text) {
-      if (!text) {
-        chatStatus.className = "status hidden";
-        chatStatus.textContent = "";
-        return;
-      }
-      chatStatus.className = "status";
-      chatStatus.textContent = text;
-    }
+    function setChatStatus() {}
 
     // ---------- Chat rendering ----------
 
-    function addMessage(text, className) {
-      const message = document.createElement("div");
-      message.className = `message ${className}`;
-      message.textContent = text;
-      chatBox.appendChild(message);
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    // Tiny, safe formatter: escape first, then allow code blocks, inline code, bold.
+    function formatText(raw) {
+      let html = escapeHtml(raw);
+      html = html.replace(/```[\w-]*\n?([\s\S]*?)```/g, (m, code) => `<pre><code>${code}</code></pre>`);
+      html = html.replace(/\n?(<pre>[\s\S]*?<\/pre>)\n?/g, "$1");
+      html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+      return html;
+    }
+
+    function removeWelcome() {
+      const welcome = chatInner.querySelector(".welcome");
+      if (welcome) welcome.remove();
+    }
+
+    function scrollToBottom() {
       chatBox.scrollTop = chatBox.scrollHeight;
-      return message;
+    }
+
+    function addMessage(text, className) {
+      removeWelcome();
+      const row = document.createElement("div");
+      const isUser = className.includes("user");
+      row.className = "msg " + (isUser ? "user" : "bot");
+
+      if (isUser) {
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = text;
+        row.appendChild(bubble);
+      } else {
+        const mini = document.createElement("div");
+        mini.className = "orb sm";
+        const body = document.createElement("div");
+        body.className = "body";
+        if (className.includes("loading")) {
+          body.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+        } else {
+          body.innerHTML = formatText(text);
+        }
+        row.appendChild(mini);
+        row.appendChild(body);
+      }
+
+      chatInner.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    function addToolChip(tools) {
+      const rows = chatInner.querySelectorAll(".msg.bot .body");
+      const body = rows[rows.length - 1];
+      if (!body) return;
+      const chip = document.createElement("div");
+      chip.className = "tool-chip";
+      chip.textContent = "\u26A1 Used " + tools.join(", ");
+      body.appendChild(chip);
+      scrollToBottom();
     }
 
     function clearChat() {
-      chatBox.innerHTML = "";
+      chatInner.innerHTML = "";
+    }
+
+    function greeting() {
+      const hour = new Date().getHours();
+      if (hour < 5) return "Burning the midnight oil?";
+      if (hour < 12) return "Good morning.";
+      if (hour < 18) return "Good afternoon.";
+      return "Good evening.";
+    }
+
+    const SUGGESTIONS = [
+      { tag: "Live data", text: "What's the weather like in Phoenix right now?" },
+      { tag: "News", text: "What are the top stories on Hacker News today?" },
+      { tag: "Explain", text: "Explain how retrieval-augmented generation works" },
+      { tag: "Quick math", text: "Convert 250 USD to INR and tell me the rate" }
+    ];
+
+    function showWelcome() {
+      clearChat();
+      const wrap = document.createElement("div");
+      wrap.className = "welcome";
+      wrap.innerHTML =
+        '<div class="orb"></div>' +
+        "<h1>" + greeting() + " <em>What's on your mind?</em></h1>" +
+        "<p>Ask anything. Yapper pulls live data when it needs to, and talks back.</p>";
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const item of SUGGESTIONS) {
+        const chip = document.createElement("button");
+        chip.className = "chip";
+        chip.innerHTML = "<b>" + item.tag + "</b>" + escapeHtml(item.text);
+        chip.addEventListener("click", () => sendMessage(item.text));
+        chips.appendChild(chip);
+      }
+      wrap.appendChild(chips);
+      chatInner.appendChild(wrap);
     }
 
     function renderHistory(messages) {
-      clearChat();
       if (!messages.length) {
-        addMessage("Hey, I'm Yapper AI. What's on your mind?", "bot");
-        setExpression("Hey, I'm Yapper AI. What's on your mind?");
+        showWelcome();
         return;
       }
+      clearChat();
       for (const message of messages) {
         addMessage(message.content, message.role === "user" ? "user" : "bot");
       }
-      setExpression(messages[messages.length - 1].content);
     }
 
     // ---------- Conversations ----------
+
+    function closeSidebar() {
+      mainApp.classList.remove("sidebar-open");
+    }
 
     async function loadConversations() {
       try {
@@ -857,7 +652,10 @@
         row.className = "conversation-item" + (item.id === currentConversationId ? " active" : "");
         row.textContent = item.title;
         row.title = item.title;
-        row.addEventListener("click", () => openConversation(item.id));
+        row.addEventListener("click", () => {
+          closeSidebar();
+          openConversation(item.id);
+        });
         conversationList.appendChild(row);
       }
     }
@@ -880,23 +678,31 @@
 
     function startNewChat() {
       currentConversationId = null;
-      clearChat();
-      addMessage("Hey, I'm Yapper AI. What's on your mind?", "bot");
-      setExpression("Hey, I'm Yapper AI. What's on your mind?");
+      window.speechSynthesis && window.speechSynthesis.cancel();
+      avatar.classList.remove("speaking");
+      showWelcome();
       loadConversations();
+      closeSidebar();
+      messageInput.focus();
     }
 
     // ---------- Sending messages ----------
 
+    function autoGrow() {
+      messageInput.style.height = "auto";
+      messageInput.style.height = Math.min(messageInput.scrollHeight, 180) + "px";
+    }
+
     async function sendMessage(textFromMic) {
-      const text = (textFromMic || messageInput.value).trim();
-      if (!text) return;
+      const text = (typeof textFromMic === "string" ? textFromMic : messageInput.value).trim();
+      if (!text || sendButton.disabled) return;
 
       addMessage(text, "user");
       messageInput.value = "";
+      autoGrow();
       sendButton.disabled = true;
       micButton.disabled = true;
-      const thinkingMessage = addMessage("Yapper is thinking...", "bot loading");
+      const thinkingMessage = addMessage("", "bot loading");
 
       try {
         const controller = new AbortController();
@@ -939,15 +745,9 @@
 
         addMessage(reply, "bot");
         if (Array.isArray(data.tools_used) && data.tools_used.length) {
-          const badge = document.createElement("div");
-          badge.className = "message bot";
-          badge.style.cssText = "opacity:0.7;font-size:0.78rem;font-style:italic;padding-top:0;";
-          badge.textContent = "\u{1F527} used: " + data.tools_used.join(", ");
-          chatBox.appendChild(badge);
-          chatBox.scrollTop = chatBox.scrollHeight;
+          addToolChip(data.tools_used);
         }
 
-        setExpression(reply);
         speak(reply);
 
         if (isNewConversation) {
@@ -979,7 +779,7 @@
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
 
-      micButton.textContent = "Listening...";
+      micButton.classList.add("listening");
       micButton.disabled = true;
 
       recognition.onresult = (event) => {
@@ -990,7 +790,7 @@
         alert("Could not hear you clearly. Try again.");
       };
       recognition.onend = () => {
-        micButton.textContent = "Mic";
+        micButton.classList.remove("listening");
         micButton.disabled = false;
       };
 
@@ -1000,6 +800,9 @@
     sendButton.addEventListener("click", () => sendMessage());
     micButton.addEventListener("click", startMic);
     newChatButton.addEventListener("click", startNewChat);
+    menuButton.addEventListener("click", () => mainApp.classList.add("sidebar-open"));
+    overlay.addEventListener("click", closeSidebar);
+    messageInput.addEventListener("input", autoGrow);
     messageInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
@@ -1017,11 +820,13 @@
         authSubmit.textContent = "Log in";
         authSwitchPrompt.textContent = "Don't have an account?";
         authSwitchLink.textContent = "Sign up";
+        authPassword.autocomplete = "current-password";
       } else {
-        authTitle.textContent = "Sign up";
+        authTitle.textContent = "Create your account";
         authSubmit.textContent = "Sign up";
         authSwitchPrompt.textContent = "Already have an account?";
         authSwitchLink.textContent = "Log in";
+        authPassword.autocomplete = "new-password";
       }
     }
 
@@ -1080,6 +885,7 @@
     });
 
     function showAuthScreen(message) {
+      window.speechSynthesis && window.speechSynthesis.cancel();
       mainApp.classList.remove("visible");
       account.style.display = "none";
       authScreen.classList.add("visible");
@@ -1093,9 +899,9 @@
       accountEmail.textContent = email;
       mainApp.classList.add("visible");
       currentConversationId = null;
-      addMessage("Hey, I'm Yapper AI. What's on your mind?", "bot");
-      setExpression("Hey, I'm Yapper AI. What's on your mind?");
+      showWelcome();
       await loadConversations();
+      messageInput.focus();
     }
 
     // ---------- Boot: check session, show cold-start banner if slow ----------
