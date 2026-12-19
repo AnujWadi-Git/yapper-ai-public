@@ -203,6 +203,16 @@ class TTSRequest(BaseModel):
     text: str
 
 
+@app.get("/status")
+def integration_status():
+    """Which integrations are configured on this server. Booleans and model names only, never keys."""
+    return {
+        "voice": tts.enabled(),
+        "weather_key_set": bool(os.getenv("ACCUWEATHER_API_KEY", "").strip()),
+        "ai_providers": [provider.name for provider in llm.providers()],
+    }
+
+
 @app.get("/tts/status")
 def tts_status():
     """Tells the page whether the optional premium voice is available (no secrets)."""
