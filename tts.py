@@ -22,7 +22,9 @@ import httpx
 
 FISH_API_KEY = os.getenv("FISH_API_KEY", "").strip()
 FISH_MODEL = os.getenv("FISH_MODEL", "s3-pro-free").strip()  # free fair-use model
-FISH_VOICE_ID = os.getenv("FISH_VOICE_ID", "933563129e564b19a115bedd57b7406a").strip()  # public "Sarah"
+FISH_VOICE_ID = os.getenv("FISH_VOICE_ID", "c2623f0c075b4492ac367989aee1576f").strip()  # public "Paula": friendly, clear, conversational
+# Speaking pace: 1.0 is the voice's natural speed; a little quicker feels more like a quick chat.
+FISH_SPEED = float(os.getenv("FISH_SPEED", "1.12"))
 
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "").strip()
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM").strip()  # premade "Rachel"
@@ -101,7 +103,14 @@ async def synthesize(user_id: str, text: str) -> bytes:
         url = "https://api.fish.audio/v1/tts"
         headers = {"Authorization": f"Bearer {FISH_API_KEY}", "Content-Type": "application/json", "model": FISH_MODEL}
         request = {
-            "json": {"text": text, "reference_id": FISH_VOICE_ID, "format": "mp3", "mp3_bitrate": 64, "normalize": True},
+            "json": {
+                "text": text,
+                "reference_id": FISH_VOICE_ID,
+                "format": "mp3",
+                "mp3_bitrate": 64,
+                "normalize": True,
+                "prosody": {"speed": FISH_SPEED},
+            },
             "headers": headers,
         }
     else:

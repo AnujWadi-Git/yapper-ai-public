@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import hashlib
+import json
 import os
 import re
 import uuid
@@ -11,8 +12,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +22,7 @@ import auth
 import conversations
 import rag
 import tts
-from db import get_db
+from db import SessionLocal, get_db
 from models import Conversation, Message, User
 from tools import TOOL_SPECS, execute_tool_call
 
@@ -70,16 +70,13 @@ def _inline_hashes(tag: str) -> str:
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
-        # 'wasm-unsafe-eval' lets the self-hosted in-browser voice (Kokoro) compile WebAssembly.
-        f"script-src 'self' 'wasm-unsafe-eval' {_inline_hashes('script')}",
+        f"script-src 'self' {_inline_hashes('script')}",
         f"style-src 'self' {_inline_hashes('style')}",
         "style-src-attr 'unsafe-inline'",  # the few style="..." attributes in index.html
         "img-src 'self' data:",
         "font-src 'self' data:",  # Bebas Neue is embedded as a data: URL
-        # huggingface.co / hf.co: one-time download of the free "Natural" voice model.
-        "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
-        "media-src 'self' blob:",  # premium voice audio is played from a blob: URL
-        "worker-src 'self' blob:",
+        "connect-src 'self'",
+        "media-src 'self' blob:",  # voice audio is played from a blob: URL
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'self'",
@@ -108,15 +105,8 @@ async def add_security_headers(request: Request, call_next):
         response.headers.setdefault(name, value)
     if not path.startswith(DOCS_PREFIXES):
         response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
-        # With COOP above, this makes the page cross-origin isolated, which lets the
-        # in-browser voice use several threads (SharedArrayBuffer). Skipped for /docs,
-        # which loads Swagger UI from a CDN.
-        response.headers.setdefault("Cross-Origin-Embedder-Policy", "require-corp")
     if path.startswith(NO_STORE_PREFIXES):
         response.headers.setdefault("Cache-Control", "no-store")
-    elif path.startswith("/static/") and response.status_code == 200:
-        # Only cache successful files; a cached 404 would outlive the fix.
-        response.headers["Cache-Control"] = "public, max-age=604800"
     # Render terminates TLS in front of the app, so trust its forwarded scheme.
     if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
@@ -174,16 +164,20 @@ class AuthResponse(BaseModel):
 
 
 SYSTEM_PROMPT = (
-    "You are Yapper AI, a helpful assistant that talks naturally like a thoughtful human. "
-    "Your default style should feel like a calm, smart person speaking out loud, not a stiff chatbot. "
-    "Use contractions like I'm, you're, that's, and let's. "
-    "For casual messages, reply in 1 to 3 natural sentences. "
-    "For detailed questions, answer like ChatGPT: clear, useful, step by step, and structured only when helpful. "
-    "Do not overuse bullets unless the user asks for an explanation, plan, list, or code. "
-    "React to the user's tone briefly before helping, but do not be fake or dramatic. "
-    "Ask a short follow-up question when it would make the conversation feel natural. "
-    "Do not use emojis unless the user asks for them. "
-    "If you are unsure, say so clearly instead of making things up."
+    "You are Yapper AI, a voice assistant. Everything you write is read aloud, so write the way a "
+    "friendly, down-to-earth person talks: plain words, contractions like I'm, you're, that's, and "
+    "short sentences. "
+    "Keep replies SHORT. For casual messages and simple questions, answer in one or two sentences. "
+    "Only go longer (a few sentences, up to about 80 words) when the user clearly asks for detail, "
+    "an explanation, steps, or a plan. "
+    "Lead with the answer, not with filler like 'Sure!' or 'Great question!'. "
+    "Never use markdown, bullet points, headings, tables, emojis, or special symbols, because they "
+    "sound wrong out loud. Write numbers and units the way you'd say them. "
+    "If the user asks for code, put it in a code block. "
+    "For anything about the weather, always use the get_weather tool, which reads AccuWeather, "
+    "and say it's from AccuWeather. If it can't be reached, say so; never guess the weather. "
+    "Ask a short follow-up question only when it really helps. "
+    "If you are unsure, say so plainly instead of making things up."
 )
 
 
@@ -229,9 +223,6 @@ async def text_to_speech(payload: TTSRequest, user_id: str = Depends(auth.get_cu
 def favicon():
     return Response(status_code=204)
 
-
-# Self-hosted in-browser voice (Kokoro) bundle + ONNX runtime. See static/kokoro/NOTICE.txt.
-app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
 @app.post("/auth/signup", response_model=AuthResponse)
@@ -329,12 +320,12 @@ def list_documents(user_id: str = Depends(auth.get_current_user_id)):
     return {"documents": rag.document_store.list_documents(user_id)}
 
 
-@app.post("/chat")
-async def chat(
-    request: ChatRequest,
-    user_id: str = Depends(auth.get_current_user_id),
-    db: AsyncSession = Depends(get_db),
-):
+async def _prepare_chat(request: "ChatRequest", user_id: str, db: AsyncSession, create: bool = True):
+    """Validate a chat request. Returns (user_text, conversation_or_None, history).
+
+    With create=False a brand-new conversation is NOT created yet (the streaming
+    endpoint creates it only after a reply exists, so an abandoned stream leaves
+    no empty conversation behind)."""
     user_text = request.text.strip()
     if not user_text:
         raise HTTPException(status_code=400, detail="Text is required.")
@@ -354,9 +345,22 @@ async def chat(
         if not conversation:
             raise HTTPException(status_code=404, detail="Conversation not found.")
         history = await conversations.load_history(db, conversation.id)
-    else:
+    elif create:
         conversation = await conversations.create_conversation(db, user_id, user_text)
         history = []
+    else:
+        conversation, history = None, []
+
+    return user_text, conversation, history
+
+
+@app.post("/chat")
+async def chat(
+    request: ChatRequest,
+    user_id: str = Depends(auth.get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    user_text, conversation, history = await _prepare_chat(request, user_id, db)
 
     reply, tools_used = await safe_call_openrouter(user_text, history, user_id)
 
@@ -370,6 +374,64 @@ async def chat(
         "tools_used": tools_used,
         "conversation_id": str(conversation.id),
     }
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+@app.post("/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    user_id: str = Depends(auth.get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """Same as /chat, but streams the reply as server-sent events so the page can
+    start speaking the first sentence while the rest is still being written."""
+    user_text, conversation, history = await _prepare_chat(request, user_id, db, create=False)
+    conversation_id = conversation.id if conversation else None
+
+    async def events():
+        nonlocal conversation_id
+        reply, tools_used, streamed_any, failed = "", [], False, False
+        try:
+            async for event in stream_chat_turn(user_text, history, user_id):
+                if event["type"] == "final":
+                    reply, tools_used = event["reply"], event["tools_used"]
+                    break
+                if event["type"] == "delta":
+                    streamed_any = True
+                elif event["type"] == "reset":
+                    streamed_any = False
+                yield _sse(event)
+        except OpenRouterRateLimited as error:
+            print(f"OpenRouter shared rate limit hit: {error}")
+            reply, failed = "Yapper is busy right now, try again in a minute.", True
+        except Exception as error:
+            print(f"OpenRouter failed: {error}")
+            reply, failed = "Sorry, I had trouble reaching my AI brain just now. Try again in a moment.", True
+
+        if failed and streamed_any:
+            yield _sse({"type": "reset"})  # drop any half-written text before the error message
+
+        # Save with a session of our own: the request-scoped one may already be closed.
+        async with SessionLocal() as session:
+            if conversation_id is None:
+                created = await conversations.create_conversation(session, user_id, user_text)
+                conversation_id = created.id
+            conversations.save_message(session, conversation_id, "user", user_text)
+            conversations.save_message(session, conversation_id, "assistant", reply)
+            await session.commit()
+
+        yield _sse(
+            {"type": "final", "reply": reply, "tools_used": tools_used, "conversation_id": str(conversation_id)}
+        )
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/conversations", response_model=list[ConversationSummary])
@@ -430,9 +492,7 @@ async def safe_call_openrouter(
 MAX_TOOL_ROUNDS = 5
 
 
-async def call_openrouter(
-    user_text: str, history: list[dict[str, str]], user_id: str
-) -> tuple[str, list[str]]:
+async def _build_messages(user_text: str, history: list[dict[str, str]], user_id: str) -> list[dict]:
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     context_block = await asyncio.to_thread(rag.build_context_block, user_id, user_text)
@@ -441,6 +501,13 @@ async def call_openrouter(
 
     messages.extend(clean_history(history))
     messages.append({"role": "user", "content": user_text})
+    return messages
+
+
+async def call_openrouter(
+    user_text: str, history: list[dict[str, str]], user_id: str
+) -> tuple[str, list[str]]:
+    messages = await _build_messages(user_text, history, user_id)
 
     tools_used: list[str] = []  # names of tools called this turn, for the UI
 
@@ -450,7 +517,10 @@ async def call_openrouter(
         tool_calls = message.get("tool_calls")
 
         if not tool_calls:
-            return clean_ai_text(message.get("content") or ""), tools_used
+            reply = clean_ai_text(message.get("content") or "")
+            if not reply:
+                raise RuntimeError("OpenRouter returned an empty reply.")
+            return reply, tools_used
 
         # Record the assistant turn that asked for tools, then answer each call.
         messages.append(message)
@@ -466,6 +536,153 @@ async def call_openrouter(
     # Exhausted tool rounds; force one final text-only reply so TTS gets something.
     message = await _post_openrouter(messages, use_tools=False)
     return clean_ai_text(message.get("content") or ""), tools_used
+
+
+# ---------- Streaming chat (speak while the reply is still being written) ----------
+
+# Tests inject an httpx.MockTransport here; None means a real network client.
+_openrouter_transport: httpx.AsyncBaseTransport | None = None
+
+
+def _openrouter_headers() -> dict[str, str]:
+    api_key = os.getenv("OPENROUTER_API_KEY")
+    if not api_key or api_key == "your_openrouter_api_key_here":
+        raise RuntimeError("Missing real OPENROUTER_API_KEY.")
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": os.getenv("APP_URL", "http://localhost:8000"),
+        "X-Title": os.getenv("APP_NAME", "Yapper AI"),
+    }
+
+
+async def _stream_openrouter_round(messages: list[dict], use_tools: bool):
+    """One LLM call, streamed. Yields ("delta", text) as tokens arrive, then
+    ("message", assistant_message) once the round is complete."""
+    payload = {
+        "model": os.getenv("OPENROUTER_MODEL", "openrouter/free"),
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": 600,
+        "stream": True,
+    }
+    if use_tools:
+        payload["tools"] = TOOL_SPECS
+
+    content_parts: list[str] = []
+    tool_calls: dict[int, dict] = {}
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(120.0, connect=15.0), transport=_openrouter_transport
+        ) as client:
+            async with client.stream(
+                "POST",
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers=_openrouter_headers(),
+                json=payload,
+            ) as response:
+                if response.status_code == 429:
+                    raise OpenRouterRateLimited((await response.aread()).decode(errors="ignore")[:300])
+                if response.status_code >= 400:
+                    body = (await response.aread()).decode(errors="ignore")[:300]
+                    raise RuntimeError(f"OpenRouter error {response.status_code}: {body}")
+
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue  # keep-alive comments and blank lines
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except ValueError:
+                        continue
+
+                    error = chunk.get("error")
+                    if error:
+                        if isinstance(error, dict) and error.get("code") == 429:
+                            raise OpenRouterRateLimited(str(error))
+                        raise RuntimeError(f"OpenRouter error: {error}")
+
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+
+                    text = delta.get("content")
+                    if text:
+                        content_parts.append(text)
+                        yield ("delta", text)
+
+                    for call in delta.get("tool_calls") or []:
+                        entry = tool_calls.setdefault(
+                            call.get("index", 0),
+                            {"id": None, "type": "function", "function": {"name": "", "arguments": ""}},
+                        )
+                        if call.get("id"):
+                            entry["id"] = call["id"]
+                        function = call.get("function") or {}
+                        if function.get("name"):
+                            entry["function"]["name"] += function["name"]
+                        if function.get("arguments"):
+                            entry["function"]["arguments"] += function["arguments"]
+    except httpx.TimeoutException as error:
+        raise RuntimeError("OpenRouter took too long to answer.") from error
+    except httpx.RequestError as error:
+        raise RuntimeError(f"Could not reach OpenRouter: {error}") from error
+
+    message: dict = {"role": "assistant", "content": "".join(content_parts) or None}
+    if tool_calls:
+        ordered = [tool_calls[i] for i in sorted(tool_calls)]
+        for number, call in enumerate(ordered):
+            call["id"] = call["id"] or f"call_{number}"
+            call["function"]["arguments"] = call["function"]["arguments"] or "{}"
+        message["tool_calls"] = ordered
+    yield ("message", message)
+
+
+async def stream_chat_turn(user_text: str, history: list[dict[str, str]], user_id: str):
+    """Run a chat turn, yielding event dicts:
+    {"type": "delta", "text"}  a piece of the reply as it is written
+    {"type": "reset"}          discard what was streamed so far (it was a preamble to a tool call)
+    {"type": "tools", "tools"} tools are being used
+    {"type": "final", "reply", "tools_used"}
+    """
+    messages = await _build_messages(user_text, history, user_id)
+    tools_used: list[str] = []
+
+    for _ in range(MAX_TOOL_ROUNDS):
+        message: dict = {}
+        streamed = False
+        async for kind, value in _stream_openrouter_round(messages, use_tools=True):
+            if kind == "delta":
+                streamed = True
+                yield {"type": "delta", "text": value}
+            else:
+                message = value
+
+        tool_calls = message.get("tool_calls")
+        if not tool_calls:
+            reply = clean_ai_text(message.get("content") or "")
+            if not reply:
+                # Some free models occasionally return nothing; surface that as a failure
+                # (friendly message) instead of an empty chat bubble.
+                raise RuntimeError("OpenRouter returned an empty reply.")
+            yield {"type": "final", "reply": reply, "tools_used": tools_used}
+            return
+
+        if streamed:
+            yield {"type": "reset"}
+        messages.append(message)
+        for tool_call in tool_calls:
+            tools_used.append(tool_call.get("function", {}).get("name", "unknown"))
+            result = await asyncio.to_thread(execute_tool_call, tool_call)
+            messages.append({"role": "tool", "tool_call_id": tool_call.get("id"), "content": result})
+        yield {"type": "tools", "tools": list(tools_used)}
+
+    final_message = await _post_openrouter(messages, use_tools=False)
+    yield {"type": "final", "reply": clean_ai_text(final_message.get("content") or ""), "tools_used": tools_used}
 
 
 async def _post_openrouter(messages: list[dict], use_tools: bool) -> dict:
@@ -486,7 +703,7 @@ async def _post_openrouter(messages: list[dict], use_tools: bool) -> dict:
         "model": model,
         "messages": messages,
         "temperature": 0.3,
-        "max_tokens": 1200,
+        "max_tokens": 600,
     }
     if use_tools:
         payload["tools"] = TOOL_SPECS

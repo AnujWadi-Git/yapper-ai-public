@@ -192,22 +192,29 @@ SadTalker in the public build, ElevenLabs in the public build. Revisit only
 if paying for infrastructure becomes an option.
 
 
-## Voices
+## Voice
 
-Yapper can speak its replies in three ways; users pick one in the sidebar (saved per browser):
+Yapper speaks its replies with a single high-quality voice from [Fish Audio](https://fish.audio) (ElevenLabs also works).
+It is proxied through `POST /tts`, so the API key stays on the server, and it only turns on when a key is set.
 
-| Voice | What it is | Cost |
-|---|---|---|
-| **Standard** | The browser's built-in voice (best one available is auto-picked). | Free |
-| **Natural** | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) running *in the browser* (WebAssembly, multi-threaded when the page is cross-origin isolated). The ~80 MB model downloads once from Hugging Face and is cached. The runtime is self-hosted in `static/kokoro/` (see its `NOTICE.txt`). | Free, unlimited |
-| **Premium** | Fish Audio (default) or ElevenLabs, proxied through `POST /tts` so the key stays on the server. Hidden unless a key is configured. | Free tier / fair use |
+- **Speaks as it writes.** `POST /chat/stream` streams the reply (server-sent events). The page sends each finished sentence
+  to `/tts` (two at a time) and plays the audio in order, so speech starts after the first sentence instead of after the whole reply.
+- **Short, spoken-style replies.** The system prompt keeps answers brief and free of markdown/emoji so they sound natural out loud.
+- A toggle in the sidebar mutes the voice (saved per browser). If the voice provider runs out of quota, replies still appear as text.
 
-If the chosen voice fails or runs out of quota, the rest of the reply continues in a free voice.
+Environment variables (set on Render; no code change):
 
-**Enable Premium** by adding an environment variable on Render (no code change):
+| Variable | Purpose |
+|---|---|
+| `FISH_API_KEY` | Turns the voice on. Uses the free fair-use model `s3-pro-free` by default (`FISH_MODEL=s3-pro` to pay per use). |
+| `FISH_VOICE_ID` | Voice from the Fish Voice Library. Default is "Paula" (friendly, clear, conversational). |
+| `FISH_SPEED` | Speaking pace, default `1.12` (1.0 is the voice's natural speed). |
+| `ELEVENLABS_API_KEY` (+ `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) | Use ElevenLabs instead. Its free plan is non-commercial and needs attribution. |
+| `TTS_USER_DAILY_CHARS` / `TTS_MONTHLY_CHAR_BUDGET` | Soft limits (defaults 3000 / 100000). In-memory; the provider's own quota is the real cap. |
 
-- `FISH_API_KEY`: from fish.audio. Uses the free fair-use model `s3-pro-free` by default (set `FISH_MODEL=s3-pro` to pay per use). Optional `FISH_VOICE_ID` picks a voice from the Fish Voice Library.
-- or `ELEVENLABS_API_KEY` (optional `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`). The ElevenLabs free plan is non-commercial and requires attribution.
-- Optional limits: `TTS_USER_DAILY_CHARS` (default 3000) and `TTS_MONTHLY_CHAR_BUDGET` (default 100000). Both reset when the server restarts; the provider's own quota is the real cap.
+## Weather (AccuWeather)
 
-The page sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so the in-browser voice can use several threads. Anything new loaded from another origin must be CORS-enabled (or be added to the CSP in `main.py`).
+The `get_weather` tool always uses [AccuWeather](https://developer.accuweather.com); there is deliberately no fallback to another
+weather source. Set `ACCUWEATHER_API_KEY` on Render. The free developer key allows about 50 calls a day in total, so location
+lookups are cached for good, results for 15 minutes, and `ACCUWEATHER_DAILY_CALL_BUDGET` (default 45) stops calls before the quota
+runs out. Without a working key the assistant says it can't check the weather.
