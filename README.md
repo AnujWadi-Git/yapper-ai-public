@@ -212,13 +212,16 @@ Environment variables (set on Render; no code change):
 | `ELEVENLABS_API_KEY` (+ `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) | Use ElevenLabs instead. Its free plan is non-commercial and needs attribution. |
 | `TTS_USER_DAILY_CHARS` / `TTS_MONTHLY_CHAR_BUDGET` | Soft limits (defaults 3000 / 100000). In-memory; the provider's own quota is the real cap. |
 
-## Weather (Open-Meteo, free, no key)
+## Weather (Open-Meteo + MET Norway backup, free, no key)
 
 The `get_weather` tool uses [Open-Meteo](https://open-meteo.com): no account or API key, worldwide, about 10,000 calls a day for
 non-commercial use. It returns current conditions (temperature in °F and °C, feels-like, humidity, wind, precipitation), today's
 high/low and rain chance, and tomorrow's with `include_forecast`. "Phoenix, AZ" style place names work (US state abbreviations and
 country names are used to pick the right match). Place lookups are cached for good and results for 10 minutes. Weather data is
-CC BY 4.0, so replies name Open-Meteo as the source. If the service can't be reached the assistant says so instead of guessing.
+CC BY 4.0, so replies name the source. Open-Meteo rate-limits per IP and shared hosting IPs (like Render's free tier) often get
+HTTP 429, so [MET Norway](https://api.met.no) (also free and keyless; sends a User-Agent naming this repo, as their terms require)
+takes over automatically, and Open-Meteo is skipped for 5 minutes after a 429. The backup reports "next 24 hours" high/low and
+expected rain instead of a rain chance. If both fail the assistant says so instead of guessing. `/status` shows the last failure.
 
 ## AI providers (all free, automatic failover)
 

@@ -147,18 +147,24 @@ def _get_current_time() -> str:
     return now.strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
-# --- Weather: Open-Meteo (free, no API key) ---
+# --- Weather: Open-Meteo, with MET Norway as automatic backup (both free, no API key) ---
 #
-# Open-Meteo's free API needs no account or key and allows ~10,000 calls/day for
-# non-commercial use; data is CC BY 4.0, so replies mention it as the source.
-# Place lookups are cached for good and results for 10 minutes to stay polite.
+# Open-Meteo is primary. It rate-limits per IP address, and shared hosting IPs (like
+# Render's free tier) often get HTTP 429, so MET Norway's locationforecast API (also
+# free, keyless, worldwide) takes over when Open-Meteo refuses. Both are CC BY 4.0, so
+# replies name the source. Place lookups are cached for good and results for 10 minutes.
 
 _GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 _FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+_METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+# MET Norway requires an identifying User-Agent (an app name plus a URL or contact). Not a personal email.
+_METNO_HEADERS = {"User-Agent": "Yapper-AI/1.0 github.com/AnujWadi-Git/yapper-ai-public"}
 _WEATHER_CACHE_SECONDS = 10 * 60
 
 # Tests inject an httpx.MockTransport here; None means a real network client.
 _weather_transport: httpx.BaseTransport | None = None
+
+_om_down_until = 0.0  # after an Open-Meteo 429, skip it for a few minutes instead of retrying every time
 
 _wx_lock = Lock()
 _wx_places: dict[str, dict] = {}  # normalized query -> place
@@ -240,6 +246,15 @@ def _pick_place(results: list[dict], qualifier: str) -> dict:
     return results[0]
 
 
+def _value(node: object, *path: str):
+    """Safe nested lookup: _value(d, "a", "b") -> d["a"]["b"] or None."""
+    for key in path:
+        if not isinstance(node, dict):
+            return None
+        node = node.get(key)
+    return node
+
+
 def _describe(code: object) -> str:
     return _WMO.get(code, "unsettled conditions") if isinstance(code, int) else "conditions unknown"
 
@@ -247,6 +262,174 @@ def _describe(code: object) -> str:
 def _num(value: object):
     """Whole number for speech ("82", not "82.0")."""
     return round(value) if isinstance(value, (int, float)) else None
+
+
+def _compass(degrees: object):
+    return _COMPASS[round(degrees / 45) % 8] if isinstance(degrees, (int, float)) else None
+
+
+# ---- Source 1: Open-Meteo ----
+
+def _fetch_open_meteo(client: httpx.Client, lat: float, lon: float, include_forecast: bool):
+    """Returns (source, current, rows). Raises _WeatherUnavailable."""
+    global _om_down_until
+    if time.time() < _om_down_until:
+        raise _WeatherUnavailable("Open-Meteo is cooling down after a rate limit.")
+    try:
+        data = _wx_get(
+            client,
+            _FORECAST_URL,
+            latitude=lat,
+            longitude=lon,
+            current="temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation",
+            daily="weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            temperature_unit="fahrenheit",
+            wind_speed_unit="mph",
+            timezone="auto",
+            forecast_days=2 if include_forecast else 1,
+        )
+    except _WeatherUnavailable:
+        if last_weather_error and "429" in last_weather_error:
+            _om_down_until = time.time() + 5 * 60
+        raise
+
+    now = data.get("current") or {}
+    if not now:
+        raise _WeatherUnavailable("Open-Meteo had no current conditions.")
+    current = {
+        "desc": _describe(now.get("weather_code")),
+        "temp_f": _num(now.get("temperature_2m")),
+        "feels_f": _num(now.get("apparent_temperature")),
+        "humidity": _num(now.get("relative_humidity_2m")),
+        "wind_mph": _num(now.get("wind_speed_10m")),
+        "wind_from": _compass(now.get("wind_direction_10m")),
+        "wet": (now.get("precipitation") or 0) > 0,
+    }
+    daily = data.get("daily") or {}
+    rows = []
+    for index, label in enumerate(["Today", "Tomorrow"][: 2 if include_forecast else 1]):
+        try:
+            rows.append(
+                {
+                    "label": label,
+                    "high": _num(daily["temperature_2m_max"][index]),
+                    "low": _num(daily["temperature_2m_min"][index]),
+                    "outlook": _describe(daily["weather_code"][index]),
+                    "rain_chance": _num((daily.get("precipitation_probability_max") or [None, None])[index]),
+                }
+            )
+        except (KeyError, IndexError, TypeError):
+            continue
+    return "Open-Meteo", current, rows
+
+
+# ---- Source 2 (backup): MET Norway ----
+
+_METNO_WORDS = [  # (substring of MET's symbol code, spoken description); first match wins
+    ("thunder", "thunderstorms"), ("heavysnow", "heavy snow"), ("lightsnow", "light snow"), ("snow", "snow"),
+    ("heavysleet", "heavy sleet"), ("lightsleet", "light sleet"), ("sleet", "sleet"),
+    ("heavyrain", "heavy rain"), ("lightrain", "light rain"), ("rain", "rain"), ("fog", "foggy"),
+    ("partlycloudy", "partly cloudy"), ("cloudy", "cloudy"), ("fair", "mostly clear"), ("clearsky", "clear sky"),
+]
+
+
+def _metno_desc(symbol: object) -> str:
+    code = str(symbol or "").lower()
+    showers = "showers" in code
+    for key, words in _METNO_WORDS:
+        if key in code:
+            return words + (" showers" if showers and "rain" in key and "showers" not in words else "")
+    return "unsettled conditions"
+
+
+def _c_to_f(celsius: object):
+    return celsius * 9 / 5 + 32 if isinstance(celsius, (int, float)) else None
+
+
+def _fetch_met_norway(client: httpx.Client, lat: float, lon: float, include_forecast: bool):
+    """Returns (source, current, rows). Raises _WeatherUnavailable."""
+    try:
+        response = client.get(_METNO_URL, params={"lat": round(lat, 4), "lon": round(lon, 4)}, headers=_METNO_HEADERS)
+    except httpx.HTTPError as error:
+        raise _WeatherUnavailable(f"MET Norway: {type(error).__name__}")
+    if response.status_code != 200:
+        raise _WeatherUnavailable(f"MET Norway: HTTP {response.status_code}")
+    try:
+        series = response.json()["properties"]["timeseries"]
+        first = series[0]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise _WeatherUnavailable("MET Norway: unreadable answer")
+
+    details = first["data"]["instant"]["details"]
+    nxt = first["data"].get("next_1_hours") or first["data"].get("next_6_hours") or {}
+    wind_ms = details.get("wind_speed")
+    precip_mm = _value(nxt, "details", "precipitation_amount") or 0
+    current = {
+        "desc": _metno_desc(_value(nxt, "summary", "symbol_code")),
+        "temp_f": _num(_c_to_f(details.get("air_temperature"))),
+        "feels_f": None,  # MET doesn't provide a feels-like value
+        "humidity": _num(details.get("relative_humidity")),
+        "wind_mph": _num(wind_ms * 2.23694) if isinstance(wind_ms, (int, float)) else None,
+        "wind_from": _compass(details.get("wind_from_direction")),
+        "wet": precip_mm > 0,
+    }
+
+    # MET gives an hourly series, so summarise 24-hour windows from "now".
+    rows = []
+    labels = ["Next 24 hours", "The 24 hours after that"]
+    for index, label in enumerate(labels[: 2 if include_forecast else 1]):
+        window = series[index * 24 : index * 24 + 25]
+        temps = [_c_to_f(_value(e, "data", "instant", "details", "air_temperature")) for e in window]
+        temps = [t for t in temps if t is not None]
+        if not temps:
+            continue
+        rain_mm = sum(
+            (_value(e, "data", "next_1_hours", "details", "precipitation_amount") or 0) for e in window[:24]
+        )
+        symbols = [
+            str(_value(e, "data", "next_6_hours", "summary", "symbol_code") or _value(e, "data", "next_1_hours", "summary", "symbol_code") or "")
+            for e in window[::6]
+        ]
+        symbols = [x for x in symbols if x]
+        common = max(set(symbols), key=symbols.count) if symbols else ""
+        rows.append(
+            {
+                "label": label,
+                "high": _num(max(temps)),
+                "low": _num(min(temps)),
+                "outlook": _metno_desc(common),
+                "rain_chance": None,
+                "rain_in": round(rain_mm / 25.4, 2),
+            }
+        )
+    return "MET Norway", current, rows
+
+
+# ---- Put it together ----
+
+def _format_weather(where: str, source: str, current: dict, rows: list[dict]) -> str:
+    text = f"Weather in {where} (source: {source}): {current['desc']}"
+    temp_f = current["temp_f"]
+    if temp_f is not None:
+        text += f", {temp_f}°F ({round((temp_f - 32) * 5 / 9)}°C)"
+    if current["feels_f"] is not None:
+        text += f", feels like {current['feels_f']}°F"
+    if current["humidity"] is not None:
+        text += f", humidity {current['humidity']}%"
+    if current["wind_mph"] is not None:
+        text += f", wind {current['wind_mph']} mph" + (f" from the {current['wind_from']}" if current["wind_from"] else "")
+    if current["wet"]:
+        text += ", precipitation falling"
+    text += "."
+
+    for row in rows:
+        text += f" {row['label']}: high {row['high']}°F, low {row['low']}°F, {row['outlook']}"
+        if row.get("rain_chance") is not None:
+            text += f", {row['rain_chance']}% chance of rain"
+        elif row.get("rain_in"):
+            text += f", about {row['rain_in']} inches of rain expected"
+        text += "."
+    return text
 
 
 def _get_weather(location: str, include_forecast: bool = False) -> str:
@@ -279,57 +462,26 @@ def _get_weather(location: str, include_forecast: bool = False) -> str:
             if cached and cached[0] > time.time():
                 return cached[1]
 
-            data = _wx_get(
-                client,
-                _FORECAST_URL,
-                latitude=lat,
-                longitude=lon,
-                current="temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation",
-                daily="weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-                temperature_unit="fahrenheit",
-                wind_speed_unit="mph",
-                timezone="auto",
-                forecast_days=2 if include_forecast else 1,
-            )
+            failures = []
+            result = None
+            for fetch in (_fetch_open_meteo, _fetch_met_norway):
+                try:
+                    result = fetch(client, lat, lon, include_forecast)
+                    break
+                except _WeatherUnavailable as error:
+                    # Keep the technical reason (e.g. "HTTP 429 from api.open-meteo.com") for /status.
+                    reason = str(error)
+                    failures.append(reason if reason.startswith("MET Norway") else (last_weather_error or reason))
+            if result is None:
+                _wx_note("; ".join(failures)[:200])
+                print(f"[weather] all sources failed: {'; '.join(failures)[:200]}")
+                raise _WeatherUnavailable("No weather service could be reached, so the weather is unavailable right now.")
+            _wx_note(("backup used: " + failures[0]) if failures else None)
     except _WeatherUnavailable as error:
         return f"{error} Tell the user plainly. Do not guess the weather."
 
-    now = data.get("current") or {}
-    if not now:
-        return f"No current conditions were available for {where}."
-
-    temp_f = _num(now.get("temperature_2m"))
-    text = f"Weather in {where} (source: Open-Meteo): {_describe(now.get('weather_code'))}"
-    if temp_f is not None:
-        text += f", {temp_f}°F ({round((temp_f - 32) * 5 / 9)}°C)"
-    feels = _num(now.get("apparent_temperature"))
-    if feels is not None:
-        text += f", feels like {feels}°F"
-    if now.get("relative_humidity_2m") is not None:
-        text += f", humidity {round(now['relative_humidity_2m'])}%"
-    wind = _num(now.get("wind_speed_10m"))
-    if wind is not None:
-        direction = now.get("wind_direction_10m")
-        compass = _COMPASS[round(direction / 45) % 8] if isinstance(direction, (int, float)) else None
-        text += f", wind {wind} mph" + (f" from the {compass}" if compass else "")
-    if (now.get("precipitation") or 0) > 0:
-        text += ", precipitation falling"
-    text += "."
-
-    daily = data.get("daily") or {}
-    labels = ["Today", "Tomorrow"]
-    for index, label in enumerate(labels[: 2 if include_forecast else 1]):
-        try:
-            high, low = _num(daily["temperature_2m_max"][index]), _num(daily["temperature_2m_min"][index])
-            outlook = _describe(daily["weather_code"][index])
-            rain = (daily.get("precipitation_probability_max") or [None] * 2)[index]
-        except (KeyError, IndexError, TypeError):
-            continue
-        text += f" {label}: high {high}°F, low {low}°F, {outlook}"
-        if rain is not None:
-            text += f", {round(rain)}% chance of rain"
-        text += "."
-
+    source, current, rows = result
+    text = _format_weather(where, source, current, rows)
     with _wx_lock:
         _wx_cache[ckey] = (time.time() + _WEATHER_CACHE_SECONDS, text)
     return text
