@@ -52,8 +52,11 @@ def _embed(texts: list[str]) -> list[np.ndarray]:
 
 def extract_text(filename: str, content: bytes) -> str:
     if filename.lower().endswith(".pdf"):
-        reader = PdfReader(io.BytesIO(content))
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        try:
+            reader = PdfReader(io.BytesIO(content))
+            return "\n".join(page.extract_text() or "" for page in reader.pages)
+        except Exception as error:  # pypdf raises many types on corrupt/encrypted files
+            raise ValueError("Could not read that PDF. It may be corrupted or password-protected.") from error
     return content.decode("utf-8", errors="ignore")
 
 
