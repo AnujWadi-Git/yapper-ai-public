@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import hashlib
 import os
 import re
 import uuid
@@ -48,6 +50,64 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---------- Security headers ----------
+
+def _inline_hashes(tag: str) -> str:
+    """CSP hashes for the page's inline <script>/<style> blocks, so those exact
+    blocks are allowed without a blanket 'unsafe-inline'."""
+    html = (BASE_DIR / "index.html").read_text(encoding="utf-8")
+    hashes = []
+    for match in re.finditer(rf"<{tag}[^>]*>(.*?)</{tag}>", html, re.S):
+        digest = base64.b64encode(hashlib.sha256(match.group(1).encode("utf-8")).digest()).decode()
+        hashes.append(f"'sha256-{digest}'")
+    return " ".join(hashes)
+
+
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        f"script-src 'self' {_inline_hashes('script')}",
+        f"style-src 'self' {_inline_hashes('style')}",
+        "style-src-attr 'unsafe-inline'",  # the few style="..." attributes in index.html
+        "img-src 'self' data:",
+        "font-src 'self' data:",  # Bebas Neue is embedded as a data: URL
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+STATIC_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    # The mic button needs microphone access for this origin only.
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+NO_STORE_PREFIXES = ("/auth", "/chat", "/conversations", "/documents")
+DOCS_PREFIXES = ("/docs", "/redoc", "/openapi.json")  # Swagger UI loads CDN scripts; skip the strict CSP there
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    for name, value in STATIC_SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if not path.startswith(DOCS_PREFIXES):
+        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    if path.startswith(NO_STORE_PREFIXES):
+        response.headers.setdefault("Cache-Control", "no-store")
+    # Render terminates TLS in front of the app, so trust its forwarded scheme.
+    if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
 
 
 @app.on_event("startup")
