@@ -528,17 +528,50 @@
     .tool-chip { font-size: 14px; }
 
 
-    /* ---------- Voice picker ---------- */
+    /* ---------- Voice toggle ---------- */
     .voice-box { margin-top: 10px; padding: 12px 4px 0; border-top: 1px solid var(--line); }
-    .voice-box .side-label { padding: 0 6px 6px; display: block; }
-    .voice-box select {
-      width: 100%; padding: 10px 12px; border-radius: 12px;
-      background: var(--panel-2); color: var(--text);
-      border: 1px solid var(--line-strong);
-      font-family: inherit; font-size: 14px; cursor: pointer;
+    .voice-toggle {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 12px;
+      background: var(--panel-2); border: 1px solid var(--line-strong);
+      font-family: var(--display); font-size: 18px; letter-spacing: .06em; text-transform: uppercase;
+      transition: background .15s, color .15s, border-color .15s;
     }
-    .voice-box select:focus { outline: none; border-color: rgba(255,255,255,.5); }
+    .voice-toggle:hover:not(:disabled) { border-color: rgba(255,255,255,.4); }
+    .voice-toggle .mute { display: none; }
+    .voice-toggle[aria-pressed="false"] { color: var(--muted); }
+    .voice-toggle[aria-pressed="false"] .wave { display: none; }
+    .voice-toggle[aria-pressed="false"] .mute { display: inline; }
     .voice-status { min-height: 18px; margin: 6px 6px 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+
+    /* ---------- Voice mode (voice-only) ---------- */
+    .voice-mode[hidden] { display: none; }
+    .voice-mode {
+      position: fixed; inset: 0; z-index: 80;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 28px 24px calc(40px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(60% 45% at 50% 30%, rgba(255,255,255,.07), transparent 70%),
+        var(--bg);
+    }
+    .voice-mode-close { align-self: flex-end; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+      color: var(--muted); border: 1px solid var(--line-strong); }
+    .voice-mode-close:hover { color: var(--text); background: var(--panel-2); }
+    .voice-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; }
+    .avatar.xl { --size: min(52vw, 260px); animation: orbFloat 6s ease-in-out infinite; position: relative; overflow: visible; }
+    .avatar.xl .portrait { border-radius: 50%; overflow: hidden; }
+    .avatar.xl::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.0); pointer-events: none; }
+    .voice-stage[data-state="listening"] .avatar.xl::after { animation: listenRing 1.6s ease-out infinite; }
+    .voice-stage[data-state="thinking"] .avatar.xl { animation: orbFloat 1.6s ease-in-out infinite; }
+    @keyframes listenRing { 0% { border-color: rgba(255,255,255,.7); transform: scale(.96); } 100% { border-color: rgba(255,255,255,0); transform: scale(1.22); } }
+    .voice-mode-state { font-family: var(--display); font-size: clamp(34px, 7vw, 52px); letter-spacing: .05em; text-transform: uppercase; }
+    .voice-mode-hint { min-height: 22px; color: var(--muted); font-size: 14px; max-width: 360px; line-height: 1.5; }
+    .voice-mode-mic { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--grad); color: #000; box-shadow: 0 16px 50px rgba(0,0,0,.5); transition: transform .12s, filter .15s; }
+    .voice-mode-mic:hover { filter: brightness(1.08); }
+    .voice-mode-mic:active { transform: scale(.94); }
+    .voice-stage[data-state="listening"] ~ .voice-mode-mic { background: #fff; animation: orbTalk 1.2s ease-in-out infinite; }
 
     .status { display: none; }
     .overlay { display: none; }
@@ -620,12 +653,10 @@
         <div class="conversation-empty">No conversations yet.</div>
       </div>
       <div class="voice-box">
-        <label for="voiceSelect" class="side-label">Voice</label>
-        <select id="voiceSelect" aria-label="Voice">
-          <option value="standard">Standard (your browser)</option>
-          <option value="natural">Natural (free AI voice)</option>
-          <option value="premium" hidden>Premium (studio quality)</option>
-        </select>
+        <button id="voiceToggle" class="voice-toggle" type="button" aria-pressed="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="mute" d="m16 9 5 6m0-6-5 6"/></svg>
+          <span id="voiceToggleLabel">Voice on</span>
+        </button>
         <div id="voiceStatus" class="voice-status" aria-live="polite"></div>
       </div>
       <div id="account" class="account" style="display: none;">
@@ -647,6 +678,9 @@
       <div class="composer-wrap">
         <div class="composer">
           <textarea id="messageInput" rows="1" placeholder="Message Yapper..."></textarea>
+          <button id="voiceModeButton" class="round-btn mic-btn" aria-label="Voice mode (talk hands-free)" title="Voice mode" hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+          </button>
           <button id="micButton" class="round-btn mic-btn" aria-label="Speak">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           </button>
@@ -654,11 +688,26 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </div>
-        <div class="footnote">Yapper can make mistakes. Replies are spoken aloud; change the voice in the sidebar.</div>
+        <div class="footnote">Yapper can make mistakes. Replies are spoken aloud; mute the voice in the sidebar.</div>
       </div>
       <div id="chatStatus" class="status hidden"></div>
     </main>
   </section>
+
+  <!-- Voice mode: a full-screen, voice-only conversation (no text on screen) -->
+  <div id="voiceMode" class="voice-mode" hidden>
+    <button id="voiceModeClose" class="voice-mode-close" type="button" aria-label="End voice mode">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div id="voiceStage" class="voice-stage" data-state="idle">
+      <div class="avatar happy xl" data-avatar></div>
+      <div id="voiceModeState" class="voice-mode-state">Tap to talk</div>
+      <div id="voiceModeHint" class="voice-mode-hint"></div>
+    </div>
+    <button id="voiceModeMic" class="voice-mode-mic" type="button" aria-label="Talk to Yapper">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+  </div>
 
   <script>
     const bootBanner = document.getElementById("bootBanner");
@@ -714,7 +763,7 @@
 
     // Which avatars animate while Yapper talks: sidebar, hero, and the newest reply.
     function setSpeaking(on) {
-      const targets = [avatar, ...document.querySelectorAll(".welcome .avatar")];
+      const targets = [avatar, ...document.querySelectorAll(".welcome .avatar, .voice-stage .avatar")];
       const botAvatars = chatInner ? chatInner.querySelectorAll(".msg.bot .avatar") : [];
       if (botAvatars.length) targets.push(botAvatars[botAvatars.length - 1]);
       document.querySelectorAll(".avatar.speaking").forEach((el) => el.classList.remove("speaking"));
@@ -727,49 +776,29 @@
 
     let authMode = "login"; // or "signup"
     let currentConversationId = null;
-    let availableVoices = [];
 
-// ---------- Voice (browser SpeechSynthesis only -- no server TTS cost) ----------
+    // ---------- Voice: Fish Audio "Premium" voice, streamed sentence by sentence ----------
+    //
+    // As Yapper's reply streams in, finished sentences are sent to /tts right away
+    // (two at a time) and played back in order, so speech starts after the first
+    // sentence instead of after the whole reply.
 
-    function loadVoices() {
-      if (!("speechSynthesis" in window)) return;
-      availableVoices = window.speechSynthesis.getVoices();
+    const voiceToggle = document.getElementById("voiceToggle");
+    const voiceToggleLabel = document.getElementById("voiceToggleLabel");
+    const voiceStatus = document.getElementById("voiceStatus");
+
+    let voiceOn = localStorage.getItem("yapper_voice_on") !== "0";
+    let voiceAvailable = false;   // the server has a voice key configured
+    let speakToken = 0;           // bumped to cancel whatever is currently being spoken
+    let activeSpeaker = null;
+    let currentAudio = null;
+
+    function setVoiceStatus(text) {
+      voiceStatus.textContent = text || "";
     }
 
-    loadVoices();
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-
-    // Curated fallback, best quality first, used only if no voice matches
-    // the quality-keyword scan below (e.g. an older/plainer browser voice list).
-    const PREFERRED_VOICE_NAMES = [
-      "Samantha", "Ava", "Allison", "Karen", "Moira", "Daniel", "Alex",
-      "Google US English", "Microsoft Aria", "Microsoft Jenny", "Microsoft Guy"
-    ];
-
-    // Most browsers label their best-quality voices with one of these terms
-    // (Edge/Chrome's "Online (Natural)" voices, Safari's enhanced/premium
-    // voices, etc.) -- prefer those over a same-named "compact" voice.
-    const QUALITY_KEYWORDS = ["natural", "neural", "premium", "enhanced", "studio"];
-
-    function voiceScore(voice) {
-      const name = voice.name.toLowerCase();
-      let score = 0;
-      if (QUALITY_KEYWORDS.some((keyword) => name.includes(keyword))) score += 10;
-      const preferredIndex = PREFERRED_VOICE_NAMES.findIndex((n) => voice.name.includes(n));
-      if (preferredIndex !== -1) score += PREFERRED_VOICE_NAMES.length - preferredIndex;
-      if (voice.lang === "en-US") score += 2;
-      else if (voice.lang.startsWith("en")) score += 1;
-      if (voice.localService) score += 1; // local voices have less playback latency
-      return score;
-    }
-
-    function pickVoice() {
-      if (!availableVoices.length) return null;
-      return availableVoices.reduce((best, voice) =>
-        voiceScore(voice) > voiceScore(best) ? voice : best
-      );
+    function voiceEnabled() {
+      return voiceOn && voiceAvailable;
     }
 
     function cleanTextForSpeech(text) {
@@ -784,53 +813,170 @@
         .trim();
     }
 
-    // Chrome silently stops mid-utterance on long text, so long replies are
-    // split into sentence-sized chunks and spoken back to back instead of
-    // being handed to speechSynthesis as one long string.
-    const SPEECH_CHUNK_MAX_CHARS = 200;
-
-    function chunkForSpeech(text) {
-      const sentences = text.match(/[^.!?]+[.!?]+(\s+|$)|[^.!?]+$/g) || [text];
-      const chunks = [];
-      let current = "";
-
-      for (const sentence of sentences) {
-        if (current && (current + sentence).length > SPEECH_CHUNK_MAX_CHARS) {
-          chunks.push(current.trim());
-          current = "";
-        }
-        current += sentence;
-      }
-      if (current.trim()) chunks.push(current.trim());
-      return chunks;
+    // At most two /tts requests in flight: quick, but gentle on the free quota.
+    let ttsInFlight = 0;
+    const ttsWaiting = [];
+    function limitedTts(task) {
+      return new Promise((resolve, reject) => {
+        const run = async () => {
+          ttsInFlight++;
+          try { resolve(await task()); } catch (error) { reject(error); }
+          finally { ttsInFlight--; const next = ttsWaiting.shift(); if (next) next(); }
+        };
+        if (ttsInFlight < 2) run(); else ttsWaiting.push(run);
+      });
     }
 
-    // ---------- Speech engine: Standard (browser) / Natural (Kokoro, in-browser) / Premium (server) ----------
-    //
-    // Every mode speaks a reply as a list of short chunks. If the chosen voice
-    // fails or isn't ready, the rest of the reply continues in a free voice.
+    class Speaker {
+      constructor(token) {
+        this.token = token;
+        this.buffer = "";        // text received but not yet turned into a unit
+        this.queue = [];         // promises of audio blobs, in playback order
+        this.sentUnits = 0;
+        this.fed = 0;            // characters received in total
+        this.ended = false;
+        this.cancelled = false;
+        this.failed = false;
+        this.playing = false;
+        this.abort = new AbortController();
+        this.done = new Promise((resolve) => { this.finish = resolve; });  // resolves when speech is over
+      }
 
-    const voiceSelect = document.getElementById("voiceSelect");
-    const voiceStatus = document.getElementById("voiceStatus");
-    const NATURAL_VOICE = "af_heart"; // Kokoro's best-rated US English voice
+      feed(text) {
+        if (this.cancelled) return;
+        this.fed += text.length;
+        this.buffer += text;
+        this.drain(false);
+      }
 
-    // Natural is the default; people with Data Saver on start on Standard instead,
-    // since the voice model is an ~80 MB one-time download.
-    const saveData = Boolean(navigator.connection && navigator.connection.saveData);
-    let voiceMode = localStorage.getItem("yapper_voice") || (saveData ? "standard" : "natural");
-    let speakToken = 0;        // bumped to cancel whatever is currently being spoken
-    let currentAudio = null;   // <audio> used by Natural/Premium
-    let premiumAvailable = false;
-    let kokoroInstance = null;
-    let kokoroLoading = null;
+      end() {
+        if (this.cancelled) return;
+        this.ended = true;
+        this.drain(true);
+        if (!this.playing && !this.queue.length) {
+          setSpeaking(false);
+          this.finish();
+        }
+      }
 
-    function setVoiceStatus(text) {
-      voiceStatus.textContent = text || "";
+      cancel() {
+        this.cancelled = true;
+        this.abort.abort();
+        this.queue = [];
+        this.finish();
+      }
+
+      // Turn finished sentences into speech units. The first unit goes out as soon
+      // as it is a full sentence (or a long clause), so speech starts early; later
+      // units are merged to ~70+ characters so each request carries more audio.
+      drain(final) {
+        for (;;) {
+          const sentence = /[.!?]["')\]]*\s/.exec(this.buffer);
+          let cut = sentence ? sentence.index + sentence[0].length : -1;
+
+          if (cut < 0 && !final && this.sentUnits === 0 && this.buffer.length >= 45) {
+            const comma = this.buffer.indexOf(", ", 20);
+            if (comma > 0) cut = comma + 2;
+          }
+          if (cut < 0 && final) cut = this.buffer.length;
+          if (cut <= 0) break;
+
+          const piece = this.buffer.slice(0, cut);
+          const minChars = this.sentUnits === 0 ? 12 : 70;
+          const pending = (this.pendingText || "") + piece;
+          this.buffer = this.buffer.slice(cut);
+
+          if (pending.trim().length >= minChars || (final && !this.buffer.trim())) {
+            this.pendingText = "";
+            this.sendUnit(pending);
+          } else {
+            this.pendingText = pending;
+          }
+          if (!this.buffer) break;
+        }
+        if (final && this.pendingText) {
+          const rest = this.pendingText;
+          this.pendingText = "";
+          this.sendUnit(rest);
+        }
+      }
+
+      sendUnit(raw) {
+        const text = cleanTextForSpeech(raw);
+        if (!text) return;
+        this.sentUnits++;
+        const request = limitedTts(() => fetchVoice(text, this.abort.signal));
+        request.catch(() => {});   // failures are handled when this unit's turn to play comes
+        this.queue.push(request);
+        this.pump();
+      }
+
+      async pump() {
+        if (this.playing) return;
+        this.playing = true;
+        try {
+          while (this.queue.length && !this.cancelled) {
+            const blob = await this.queue.shift();
+            if (this.cancelled) break;
+            await playBlob(blob, this);
+          }
+        } catch (error) {
+          if (!this.cancelled) this.fail(error);
+        } finally {
+          this.playing = false;
+          if (!this.cancelled && !this.failed) {
+            if (this.queue.length) this.pump();
+            else if (this.ended) { setSpeaking(false); this.finish(); }
+          }
+        }
+      }
+
+      fail(error) {
+        console.warn("Voice failed:", error && error.message);
+        this.failed = true;
+        this.queue = [];
+        this.abort.abort();
+        setSpeaking(false);
+        this.finish();
+        if (error && error.status !== 401) {
+          setVoiceStatus("Voice is resting for now. Replies still appear as text.");
+        }
+      }
+    }
+
+    async function fetchVoice(text, signal) {
+      const response = await fetch("/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        signal,
+        body: JSON.stringify({ text })
+      });
+      if (!response.ok) {
+        const error = new Error("voice request failed (" + response.status + ")");
+        error.status = response.status;
+        throw error;
+      }
+      return response.blob();
+    }
+
+    function playBlob(blob, speaker) {
+      return new Promise((resolve, reject) => {
+        if (speaker.cancelled) return resolve();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        currentAudio = audio;
+        const done = () => { URL.revokeObjectURL(url); if (currentAudio === audio) currentAudio = null; };
+        audio.onplaying = () => { if (!speaker.cancelled) setSpeaking(true); };
+        audio.onended = () => { done(); resolve(); };
+        audio.onerror = () => { done(); reject(new Error("audio playback failed")); };
+        audio.play().catch((error) => { done(); reject(error); });
+      });
     }
 
     function stopSpeaking() {
       speakToken++;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (activeSpeaker) { activeSpeaker.cancel(); activeSpeaker = null; }
       if (currentAudio) {
         currentAudio.pause();
         currentAudio.src = "";
@@ -839,188 +985,45 @@
       setSpeaking(false);
     }
 
-    // --- Standard: the browser's own voice ---
-    function playStandard(chunk, token) {
-      return new Promise((resolve) => {
-        if (!("speechSynthesis" in window)) return resolve();
-        const utterance = new SpeechSynthesisUtterance(chunk);
-        const voice = pickVoice();
-        if (voice) utterance.voice = voice;
-        utterance.rate = 0.9;
-        utterance.pitch = 1.03;
-        utterance.onstart = () => { if (token === speakToken) setSpeaking(true); };
-        utterance.onend = () => resolve();
-        utterance.onerror = () => resolve();
-        window.speechSynthesis.speak(utterance);
-      });
-    }
-
-    // --- Shared: play an audio Blob and resolve when it finishes ---
-    function playBlob(blob, token) {
-      return new Promise((resolve, reject) => {
-        if (token !== speakToken) return resolve();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        currentAudio = audio;
-        const done = () => { URL.revokeObjectURL(url); if (currentAudio === audio) currentAudio = null; };
-        audio.onplaying = () => { if (token === speakToken) setSpeaking(true); };
-        audio.onended = () => { done(); resolve(); };
-        audio.onerror = () => { done(); reject(new Error("audio playback failed")); };
-        audio.play().catch((error) => { done(); reject(error); });
-      });
-    }
-
-    // --- Premium: server-side Fish Audio / ElevenLabs ---
-    async function fetchPremium(chunk) {
-      const response = await fetch("/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ text: chunk })
-      });
-      if (!response.ok) throw new Error("premium voice unavailable (" + response.status + ")");
-      return response.blob();
-    }
-
-    // --- Natural: Kokoro running in the browser (free, no server) ---
-    function loadKokoro() {
-      if (kokoroInstance) return Promise.resolve(kokoroInstance);
-      if (kokoroLoading) return kokoroLoading;
-
-      const fileProgress = {};
-      setVoiceStatus("Downloading natural voice (one time)\u2026");
-      kokoroLoading = import("/static/kokoro/kokoro.js")
-        .then((module) => {
-          // Multi-threaded WASM when the page is cross-origin isolated; else 1 thread.
-          if (self.crossOriginIsolated) {
-            module.env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
-          }
-          return module.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-            dtype: "q8",
-            device: "wasm",
-            progress_callback: (info) => {
-              if (info.status === "progress" && info.total) {
-                fileProgress[info.file] = { loaded: info.loaded, total: info.total };
-                const files = Object.values(fileProgress);
-                const total = files.reduce((sum, f) => sum + f.total, 0);
-                const loaded = files.reduce((sum, f) => sum + f.loaded, 0);
-                if (total) setVoiceStatus("Downloading natural voice\u2026 " + Math.round((loaded / total) * 100) + "%");
-              }
-            }
-          });
-        })
-        .then((instance) => {
-          kokoroInstance = instance;
-          setVoiceStatus(voiceMode === "natural" ? "Natural voice ready." : "");
-          return instance;
-        })
-        .catch((error) => {
-          kokoroLoading = null;
-          console.warn("Natural voice failed to load:", error);
-          setVoiceStatus("Couldn't load the natural voice. Using Standard.");
-          throw error;
-        });
-      return kokoroLoading;
-    }
-
-    async function generateNatural(chunk) {
-      const audio = await kokoroInstance.generate(chunk, { voice: NATURAL_VOICE, speed: 1 });
-      return audio.toBlob();
-    }
-
-    // Speak `text` in the selected voice, falling back to a free voice on failure.
-    async function speak(text) {
-      const speechText = cleanTextForSpeech(text);
-      if (!speechText) return;
-
+    // Start speaking a new reply; returns null when the voice is off/unavailable.
+    function startSpeaker() {
       stopSpeaking();
-      const token = speakToken;
-      const chunks = chunkForSpeech(speechText);
-
-      let mode = voiceMode;
-      if (mode === "premium" && !premiumAvailable) mode = "natural";
-      if (mode === "natural" && !kokoroInstance) {
-        loadKokoro().catch(() => {});     // keep downloading for next time
-        mode = "standard";                // ...and speak with the browser voice for now
-      }
-
-      // AI voices take a moment per chunk, so end the first one at the first natural
-      // pause (comma/period) to start speaking sooner; later chunks render during playback.
-      if (mode !== "standard" && chunks[0].length > 45) {
-        const pause = chunks[0].slice(12, 60).search(/[,.!?;:]\s/);
-        const cut = pause >= 0 ? pause + 12 : chunks[0].lastIndexOf(" ", 40);
-        if (cut >= 12) chunks.splice(0, 1, chunks[0].slice(0, cut + 1).trim(), chunks[0].slice(cut + 1).trim());
-      }
-
-      // Generate chunk i+1 while chunk i plays (gapless), but only start it once
-      // chunk i is ready so the two don't fight over the CPU.
-      const make = (chunk) => {
-        if (mode === "premium") return fetchPremium(chunk);
-        if (mode === "natural") return generateNatural(chunk);
-        return Promise.resolve(null);
-      };
-
-      try {
-        let pending = make(chunks[0]);
-        for (let i = 0; i < chunks.length; i++) {
-          if (token !== speakToken) return;
-          try {
-            if (mode === "standard") {
-              await playStandard(chunks[i], token);
-            } else {
-              const audio = await pending;                       // chunk i is ready
-              pending = i + 1 < chunks.length ? make(chunks[i + 1]) : null;
-              pending && pending.catch(() => {});                // surfaced on the next loop turn
-              await playBlob(audio, token);
-            }
-          } catch (error) {
-            if (token !== speakToken) return;
-            // The chosen voice failed mid-reply: finish this reply in the free browser voice.
-            console.warn("Voice fallback:", error.message);
-            if (mode === "premium") setVoiceStatus("Premium voice unavailable right now, using a free voice.");
-            mode = "standard";
-            for (let j = i; j < chunks.length; j++) {
-              if (token !== speakToken) return;
-              await playStandard(chunks[j], token);
-            }
-            break;
-          }
-        }
-      } finally {
-        if (token === speakToken) setSpeaking(false);
-      }
+      if (!voiceEnabled()) return null;
+      setVoiceStatus("");
+      activeSpeaker = new Speaker(speakToken);
+      return activeSpeaker;
     }
 
-    function applyVoiceMode(mode) {
-      voiceMode = mode;
-      localStorage.setItem("yapper_voice", mode);
-      voiceSelect.value = mode;
-      if (mode === "natural") {
-        loadKokoro().catch(() => {});
-      } else if (mode === "standard" && !localStorage.getItem("yapper_voice_seen")) {
-        setVoiceStatus("Tip: pick Natural for a more human voice (one-time ~80 MB download).");
+    function renderVoiceToggle() {
+      voiceToggle.setAttribute("aria-pressed", String(voiceEnabled()));
+      if (!voiceAvailable) {
+        voiceToggle.disabled = true;
+        voiceToggleLabel.textContent = "Voice unavailable";
       } else {
-        setVoiceStatus("");
+        voiceToggle.disabled = false;
+        voiceToggleLabel.textContent = voiceOn ? "Voice on" : "Voice off";
       }
     }
 
-    voiceSelect.addEventListener("change", () => {
-      localStorage.setItem("yapper_voice_seen", "1");
-      applyVoiceMode(voiceSelect.value);
-      stopSpeaking();
+    voiceToggle.addEventListener("click", () => {
+      voiceOn = !voiceOn;
+      localStorage.setItem("yapper_voice_on", voiceOn ? "1" : "0");
+      if (!voiceOn) stopSpeaking();
+      setVoiceStatus("");
+      renderVoiceToggle();
     });
 
-    async function initVoicePicker() {
+    async function initVoice() {
       try {
         const response = await fetch("/tts/status", { credentials: "same-origin" });
         const status = response.ok ? await response.json() : { premium: false };
-        premiumAvailable = Boolean(status.premium);
+        voiceAvailable = Boolean(status.premium);
       } catch (error) {
-        premiumAvailable = false;
+        voiceAvailable = false;
       }
-      voiceSelect.querySelector('option[value="premium"]').hidden = !premiumAvailable;
-      if (voiceMode === "premium" && !premiumAvailable) voiceMode = "natural";
-      applyVoiceMode(voiceMode);
+      renderVoiceToggle();
+      refreshVoiceModeButton();
+      if (!voiceAvailable) setVoiceStatus("The voice isn't set up on this server.");
     }
 
     function setExpression(text) {
@@ -1242,58 +1245,122 @@
       micButton.disabled = true;
       const thinkingMessage = addMessage("", "bot loading");
 
+      let botRow = null;
+      let botBody = null;
+      let shown = "";
+      let speaker = startSpeaker();
+      let finalEvent = null;
+
+      const showBotText = (value) => {
+        if (!botRow) {
+          thinkingMessage.remove();
+          botRow = addMessage("", "bot");
+          botBody = botRow.querySelector(".body");
+        }
+        botBody.innerHTML = formatText(value);
+        scrollToBottom();
+      };
+
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 130000);
 
-        const response = await fetch("/chat", {
+        const response = await fetch("/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           signal: controller.signal,
-          body: JSON.stringify({
-            text,
-            conversation_id: currentConversationId
-          })
+          body: JSON.stringify({ text, conversation_id: currentConversationId })
         });
-        clearTimeout(timeoutId);
 
         if (response.status === 401) {
+          clearTimeout(timeoutId);
           thinkingMessage.remove();
+          stopSpeaking();
           showAuthScreen("Your session expired. Please log in again.");
           return;
         }
 
-        const data = await response.json();
-        thinkingMessage.remove();
-
-        if (response.status === 429) {
-          addMessage(data.detail || "Yapper is getting a lot of messages right now. Please wait a bit.", "bot");
-          return;
-        }
-
         if (!response.ok) {
-          addMessage(data.detail || "Something went wrong.", "bot");
+          clearTimeout(timeoutId);
+          const data = await response.json().catch(() => ({}));
+          thinkingMessage.remove();
+          stopSpeaking();
+          addMessage(
+            data.detail || (response.status === 429
+              ? "Yapper is getting a lot of messages right now. Please wait a bit."
+              : "Something went wrong."),
+            "bot"
+          );
           return;
         }
 
-        const reply = data.reply || data.text || "";
-        const isNewConversation = !currentConversationId;
-        currentConversationId = data.conversation_id || currentConversationId;
+        // Server-sent events: one JSON object per "data:" line, blank-line separated.
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let pending = "";
 
-        addMessage(reply, "bot");
-        if (Array.isArray(data.tools_used) && data.tools_used.length) {
-          addToolChip(data.tools_used);
+        const handle = (event) => {
+          if (event.type === "delta") {
+            shown += event.text;
+            showBotText(shown);
+            if (speaker) speaker.feed(event.text);
+          } else if (event.type === "reset") {
+            // What streamed so far was a preamble to a tool call (or a failure): start over.
+            shown = "";
+            if (botBody) botBody.innerHTML = "";
+            speaker = startSpeaker();
+          } else if (event.type === "final") {
+            finalEvent = event;
+          }
+        };
+
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          pending += decoder.decode(value, { stream: true });
+          let boundary;
+          while ((boundary = pending.indexOf("\n\n")) >= 0) {
+            const block = pending.slice(0, boundary);
+            pending = pending.slice(boundary + 2);
+            const line = block.split("\n").find((l) => l.startsWith("data:"));
+            if (line) {
+              try { handle(JSON.parse(line.slice(5).trim())); } catch (error) { console.warn("stream event error:", error); }
+            }
+          }
+        }
+        clearTimeout(timeoutId);
+
+        if (!finalEvent) {
+          // The stream ended early: keep whatever was shown and say so.
+          if (speaker) speaker.end();
+          if (!botRow) thinkingMessage.remove();
+          addMessage("The connection dropped before I finished. Try again.", "bot");
+          return;
         }
 
+        const reply = finalEvent.reply || "";
+        const isNewConversation = !currentConversationId;
+        currentConversationId = finalEvent.conversation_id || currentConversationId;
+
+        showBotText(reply);   // replace the live text with the cleaned final reply
+        if (Array.isArray(finalEvent.tools_used) && finalEvent.tools_used.length) {
+          addToolChip(finalEvent.tools_used);
+        }
         setExpression(reply);
-        speak(reply);
+
+        if (speaker) {
+          if (speaker.fed === 0) speaker.feed(reply);   // nothing streamed (e.g. an error message): speak it whole
+          speaker.end();
+        }
 
         if (isNewConversation) {
-          await loadConversations();
+          loadConversations();
         }
+        return speaker;
       } catch (error) {
         thinkingMessage.remove();
+        if (speaker) speaker.end();
         if (error.name === "AbortError") {
           addMessage("That took too long. Try a shorter prompt or send it in smaller chunks.", "bot");
         } else {
@@ -1302,9 +1369,136 @@
       } finally {
         sendButton.disabled = false;
         micButton.disabled = false;
-        messageInput.focus();
+        if (!voiceModeActive) messageInput.focus();   // no phone keyboard in voice mode
       }
     }
+
+
+    // ---------- Voice mode: hands-free, voice-only conversation ----------
+    //
+    // listen -> send -> speak the reply -> listen again, with no text on screen.
+    // (The conversation is still saved and shows up in the normal chat view.)
+
+    const voiceModeEl = document.getElementById("voiceMode");
+    const voiceModeButton = document.getElementById("voiceModeButton");
+    const voiceModeClose = document.getElementById("voiceModeClose");
+    const voiceModeMic = document.getElementById("voiceModeMic");
+    const voiceStage = document.getElementById("voiceStage");
+    const voiceModeState = document.getElementById("voiceModeState");
+    const voiceModeHint = document.getElementById("voiceModeHint");
+    const getSpeechRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    let voiceModeActive = false;
+    let voiceModeRun = 0;          // bumped to cancel the current listen/speak loop
+    let activeRecognition = null;
+    let silentRounds = 0;
+
+    function setVoiceModeState(state, label, hint) {
+      voiceStage.dataset.state = state;
+      voiceModeState.textContent = label;
+      voiceModeHint.textContent = hint || "";
+    }
+
+    function voiceModeSupported() {
+      return Boolean(getSpeechRecognition()) && voiceAvailable;
+    }
+
+    function refreshVoiceModeButton() {
+      voiceModeButton.hidden = !voiceModeSupported();
+    }
+
+    function listenOnce() {
+      return new Promise((resolve) => {
+        const recognition = new (getSpeechRecognition())();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        activeRecognition = recognition;
+        let transcript = "";
+        let errorCode = "";
+
+        recognition.onresult = (event) => { transcript = event.results[0][0].transcript.trim(); };
+        recognition.onerror = (event) => { errorCode = event.error || "error"; };
+        recognition.onend = () => { if (activeRecognition === recognition) activeRecognition = null; resolve({ transcript, errorCode }); };
+        try { recognition.start(); } catch (error) { resolve({ transcript: "", errorCode: "start-failed" }); }
+      });
+    }
+
+    async function voiceModeLoop() {
+      const run = ++voiceModeRun;
+      while (voiceModeActive && run === voiceModeRun) {
+        setVoiceModeState("listening", "Listening", "Go ahead, I'm listening.");
+        const { transcript, errorCode } = await listenOnce();
+        if (!voiceModeActive || run !== voiceModeRun) return;
+
+        if (errorCode === "not-allowed" || errorCode === "service-not-allowed") {
+          setVoiceModeState("idle", "Mic blocked", "Allow microphone access in your browser, then tap the mic.");
+          return;
+        }
+        if (!transcript) {
+          // Nothing heard: try again a couple of times, then wait for a tap.
+          if (++silentRounds >= 3 || (errorCode && errorCode !== "no-speech" && errorCode !== "aborted")) {
+            silentRounds = 0;
+            setVoiceModeState("idle", "Tap to talk", "");
+            return;
+          }
+          continue;
+        }
+        silentRounds = 0;
+
+        setVoiceModeState("thinking", "Thinking", "");
+        const speaker = await sendMessage(transcript);
+        if (!voiceModeActive || run !== voiceModeRun) return;
+
+        if (speaker) {
+          setVoiceModeState("speaking", "Speaking", "Tap the mic to interrupt.");
+          await speaker.done;
+          if (!voiceModeActive || run !== voiceModeRun) return;
+        } else {
+          // Nothing to speak (e.g. voice failed): don't spin; wait for a tap.
+          setVoiceModeState("idle", "Tap to talk", "The voice is resting. Check the chat view for the reply.");
+          return;
+        }
+      }
+    }
+
+    function enterVoiceMode() {
+      if (!voiceModeSupported()) return;
+      voiceModeActive = true;
+      silentRounds = 0;
+      voiceModeEl.hidden = false;
+      document.body.style.overflow = "hidden";
+      voiceModeLoop();
+    }
+
+    function exitVoiceMode() {
+      voiceModeActive = false;
+      voiceModeRun++;
+      if (activeRecognition) { try { activeRecognition.abort(); } catch (error) { /* already stopped */ } activeRecognition = null; }
+      stopSpeaking();
+      voiceModeEl.hidden = true;
+      document.body.style.overflow = "";
+      setVoiceModeState("idle", "Tap to talk", "");
+    }
+
+    voiceModeButton.addEventListener("click", enterVoiceMode);
+    voiceModeClose.addEventListener("click", exitVoiceMode);
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && voiceModeActive) exitVoiceMode(); });
+    voiceModeMic.addEventListener("click", () => {
+      if (!voiceModeActive) return;
+      const state = voiceStage.dataset.state;
+      if (state === "listening") {
+        // Tap while listening = stop and wait.
+        voiceModeRun++;
+        if (activeRecognition) { try { activeRecognition.abort(); } catch (error) { /* ignore */ } }
+        setVoiceModeState("idle", "Tap to talk", "");
+      } else {
+        // Idle / speaking / mic blocked: (re)start, interrupting any speech.
+        stopSpeaking();
+        silentRounds = 0;
+        voiceModeLoop();
+      }
+    });
 
     function startMic() {
       stopSpeaking(); // don't let Yapper's voice feed back into the mic
@@ -1431,6 +1625,7 @@
     });
 
     function showAuthScreen(message) {
+      if (voiceModeActive) exitVoiceMode();
       stopSpeaking();
       mainApp.classList.remove("visible");
       account.style.display = "none";
@@ -1446,7 +1641,7 @@
       mainApp.classList.add("visible");
       currentConversationId = null;
       showWelcome();
-      initVoicePicker();
+      initVoice();
       await loadConversations();
       messageInput.focus();
     }
