@@ -5,7 +5,7 @@ interchangeable. A provider takes part only if its API key is set; they are
 tried in this order, and when one is rate-limited, down, or misconfigured the
 next is used automatically (with a cooldown so a failing provider isn't hammered):
 
-    custom (LLM_BASE_URL + LLM_API_KEY + LLM_MODEL)  ->  Groq  ->  Gemini  ->  OpenRouter
+    custom (LLM_BASE_URL + LLM_API_KEY + LLM_MODEL)  ->  Groq models  ->  Gemini models  ->  OpenRouter
 
 All of Groq, Gemini and OpenRouter have free tiers that need no credit card.
 Free-tier limits and model names change often, so every model is overridable.
@@ -32,6 +32,7 @@ class Provider:
     api_key: str = field(repr=False)  # never printed
     model: str
     extra_headers: dict = field(default_factory=dict)
+    extra_body: dict = field(default_factory=dict)  # provider/model-specific request fields
 
 
 # Tests inject an httpx.MockTransport here; None means a real network client.
@@ -42,6 +43,11 @@ _down_until: dict[str, float] = {}
 
 def _clean(value: str | None) -> str:
     return (value or "").strip()
+
+
+def _models(env_name: str, default: str) -> list[str]:
+    raw = _clean(os.getenv(env_name)) or default
+    return [m.strip() for m in raw.split(",") if m.strip()]
 
 
 def providers() -> list[Provider]:
@@ -56,27 +62,34 @@ def providers() -> list[Provider]:
     if custom_key and custom_url and custom_model:
         found.append(Provider("custom", custom_url, custom_key, custom_model))
 
+    # Free-tier quotas are per MODEL, so each listed model is its own provider entry and
+    # the next one takes over when one runs out. (GROQ_MODEL / GEMINI_MODEL accept a
+    # comma-separated list.)
     groq_key = _clean(os.getenv("GROQ_API_KEY"))
     if groq_key:
-        found.append(
-            Provider(
-                "groq",
-                "https://api.groq.com/openai/v1",
-                groq_key,
-                _clean(os.getenv("GROQ_MODEL")) or "llama-3.3-70b-versatile",
+        for model in _models("GROQ_MODEL", "openai/gpt-oss-120b,openai/gpt-oss-20b"):
+            found.append(
+                Provider(
+                    f"groq:{model}",
+                    "https://api.groq.com/openai/v1",
+                    groq_key,
+                    model,
+                    # gpt-oss models "think" first and that eats the token budget: keep it short.
+                    extra_body={"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {},
+                )
             )
-        )
 
     gemini_key = _clean(os.getenv("GEMINI_API_KEY"))
     if gemini_key:
-        found.append(
-            Provider(
-                "gemini",
-                "https://generativelanguage.googleapis.com/v1beta/openai",
-                gemini_key,
-                _clean(os.getenv("GEMINI_MODEL")) or "gemini-flash-latest",
+        for model in _models("GEMINI_MODEL", "gemini-3.5-flash-lite,gemini-3.1-flash-lite"):
+            found.append(
+                Provider(
+                    f"gemini:{model}",
+                    "https://generativelanguage.googleapis.com/v1beta/openai",
+                    gemini_key,
+                    model,
+                )
             )
-        )
 
     openrouter_key = _clean(os.getenv("OPENROUTER_API_KEY"))
     if openrouter_key and openrouter_key != "your_openrouter_api_key_here":
@@ -139,6 +152,7 @@ def _payload(provider: Provider, messages: list[dict], tools: list | None, strea
         payload["tools"] = tools
     if stream:
         payload["stream"] = True
+    payload.update(provider.extra_body)
     return payload
 
 

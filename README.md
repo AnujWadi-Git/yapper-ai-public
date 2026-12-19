@@ -225,13 +225,23 @@ Chat uses OpenAI-style chat-completions APIs, tried in this order. A provider ta
 rate-limited, down, or misconfigured, the next is used automatically (with a cooldown so a failing one isn't hammered).
 If every provider is limited, the user sees "Yapper is busy right now".
 
-| Order | Provider | Env var (set on Render) | Model (override with) | Get a free key (no card) |
+Free-tier quotas are **per model**, so `GROQ_MODEL` and `GEMINI_MODEL` take a comma-separated list and each model is tried in turn.
+
+| Order | Provider | Env var (set on Render) | Models (override with) | Get a free key (no card) |
 |---|---|---|---|---|
 | 1 | Custom (any OpenAI-compatible API) | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | `LLM_MODEL` | n/a |
-| 2 | **Groq** (very fast) | `GROQ_API_KEY` | `GROQ_MODEL` (default `llama-3.3-70b-versatile`) | console.groq.com/keys |
-| 3 | Google Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-flash-latest`) | aistudio.google.com/apikey |
+| 2 | **Groq** (fastest) | `GROQ_API_KEY` | `GROQ_MODEL` (default `openai/gpt-oss-120b,openai/gpt-oss-20b`) | console.groq.com/keys |
+| 3 | Google Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-3.5-flash-lite,gemini-3.1-flash-lite`) | aistudio.google.com/apikey |
 | 4 | OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` (default `openrouter/free`) | openrouter.ai/keys |
 
-Free tiers change often and OpenRouter's is only ~50 requests/day, so set at least two providers. Model names get retired:
-if a provider's logs show `HTTP 404`, set its `*_MODEL` variable to a current model. Startup logs list the active providers.
-Gemini's free tier may use prompts to improve Google's products; Groq's free tier does not train on them by default.
+Free-tier facts (from the providers' own docs, Dec 2026; they change often, so check the dashboards):
+
+- **Groq free plan:** per model about 10 requests/min, **100 requests/day**, 8K tokens/min, 200K tokens/day. Only some models are
+  on the free plan (e.g. `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`); older ones like `llama-3.3-70b-versatile`
+  are not. Add more free models to `GROQ_MODEL` to raise the daily total.
+- **Gemini free tier:** Flash / Flash-Lite models are free of charge, but exact limits are only shown in AI Studio and have been cut
+  before. Free-tier content **may be used to improve Google's products**.
+- **OpenRouter free:** about 50 requests/day in total.
+
+Model names get retired: if a provider's logs show `HTTP 404`, set its `*_MODEL` variable to a current model. The startup log lists
+the active providers and models.
