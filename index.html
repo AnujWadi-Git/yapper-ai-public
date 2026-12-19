@@ -509,6 +509,7 @@
     .send-btn:hover:not(:disabled) { filter: brightness(1.1); }
     .send-btn:active:not(:disabled) { transform: scale(.93); }
     .footnote { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
+    .footnote a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 
     /* Bebas Neue for display UI; chat text stays in the readable sans */
@@ -688,7 +689,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </div>
-        <div class="footnote">Yapper can make mistakes. Replies are spoken aloud; mute the voice in the sidebar.</div>
+        <div class="footnote">Yapper can make mistakes. Replies are spoken aloud; mute the voice in the sidebar. Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> and <a href="https://www.met.no" target="_blank" rel="noopener noreferrer">MET Norway</a> (CC BY 4.0).</div>
       </div>
       <div id="chatStatus" class="status hidden"></div>
     </main>
