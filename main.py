@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import auth
 import conversations
+import llm
 import rag
 import tts
 from db import SessionLocal, get_db
@@ -114,14 +115,12 @@ async def add_security_headers(request: Request, call_next):
 
 
 @app.on_event("startup")
-def warn_if_model_may_not_support_tools() -> None:
-    # The tool-use layer only works if OPENROUTER_MODEL can call functions.
-    # We can't detect that reliably, so just surface the configured model.
-    model = os.getenv("OPENROUTER_MODEL", "openrouter/free")
+def log_startup_config() -> None:
+    # Tool use only works if the model can call functions; we can't detect that reliably,
+    # so just surface what is configured.
     print(
-        f"[tools] {len(TOOL_SPECS)} tool(s) registered; using model '{model}'. "
-        "If the model does not support tool calling, tools are silently ignored. "
-        "See https://openrouter.ai/models?supported_parameters=tools"
+        f"[tools] {len(TOOL_SPECS)} tool(s) registered. AI providers (in order): {llm.describe()}. "
+        "If a model does not support tool calling, tools are silently ignored."
     )
 
 
@@ -405,10 +404,10 @@ async def chat_stream(
                     streamed_any = False
                 yield _sse(event)
         except OpenRouterRateLimited as error:
-            print(f"OpenRouter shared rate limit hit: {error}")
+            print(f"AI providers rate-limited: {error}")
             reply, failed = "Yapper is busy right now, try again in a minute.", True
         except Exception as error:
-            print(f"OpenRouter failed: {error}")
+            print(f"AI call failed: {error}")
             reply, failed = "Sorry, I had trouble reaching my AI brain just now. Try again in a moment.", True
 
         if failed and streamed_any:
@@ -468,8 +467,8 @@ async def get_conversation_messages(
     ]
 
 
-class OpenRouterRateLimited(RuntimeError):
-    """The shared OpenRouter free-tier rate limit was hit (not this user's own limit)."""
+# Kept under its old name: the shared free-tier limit was hit on every AI provider.
+OpenRouterRateLimited = llm.LLMRateLimited
 
 
 async def safe_call_openrouter(
@@ -478,10 +477,10 @@ async def safe_call_openrouter(
     try:
         return await call_openrouter(user_text, history, user_id)
     except OpenRouterRateLimited as error:
-        print(f"OpenRouter shared rate limit hit: {error}")
+        print(f"AI providers rate-limited: {error}")
         return ("Yapper is busy right now, try again in a minute.", [])
     except Exception as error:
-        print(f"OpenRouter failed: {error}")
+        print(f"AI call failed: {error}")
         return (
             "Sorry, I had trouble reaching my AI brain just now. Try again in a moment.",
             [],
@@ -513,7 +512,7 @@ async def call_openrouter(
 
     # LLM -> optional tool call(s) -> tool result(s) -> LLM, until a plain reply.
     for _ in range(MAX_TOOL_ROUNDS):
-        message = await _post_openrouter(messages, use_tools=True)
+        message = await llm.post_round(messages, TOOL_SPECS)
         tool_calls = message.get("tool_calls")
 
         if not tool_calls:
@@ -534,113 +533,11 @@ async def call_openrouter(
             })
 
     # Exhausted tool rounds; force one final text-only reply so TTS gets something.
-    message = await _post_openrouter(messages, use_tools=False)
+    message = await llm.post_round(messages, None)
     return clean_ai_text(message.get("content") or ""), tools_used
 
 
 # ---------- Streaming chat (speak while the reply is still being written) ----------
-
-# Tests inject an httpx.MockTransport here; None means a real network client.
-_openrouter_transport: httpx.AsyncBaseTransport | None = None
-
-
-def _openrouter_headers() -> dict[str, str]:
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key or api_key == "your_openrouter_api_key_here":
-        raise RuntimeError("Missing real OPENROUTER_API_KEY.")
-    return {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": os.getenv("APP_URL", "http://localhost:8000"),
-        "X-Title": os.getenv("APP_NAME", "Yapper AI"),
-    }
-
-
-async def _stream_openrouter_round(messages: list[dict], use_tools: bool):
-    """One LLM call, streamed. Yields ("delta", text) as tokens arrive, then
-    ("message", assistant_message) once the round is complete."""
-    payload = {
-        "model": os.getenv("OPENROUTER_MODEL", "openrouter/free"),
-        "messages": messages,
-        "temperature": 0.3,
-        "max_tokens": 600,
-        "stream": True,
-    }
-    if use_tools:
-        payload["tools"] = TOOL_SPECS
-
-    content_parts: list[str] = []
-    tool_calls: dict[int, dict] = {}
-
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(120.0, connect=15.0), transport=_openrouter_transport
-        ) as client:
-            async with client.stream(
-                "POST",
-                "https://openrouter.ai/api/v1/chat/completions",
-                headers=_openrouter_headers(),
-                json=payload,
-            ) as response:
-                if response.status_code == 429:
-                    raise OpenRouterRateLimited((await response.aread()).decode(errors="ignore")[:300])
-                if response.status_code >= 400:
-                    body = (await response.aread()).decode(errors="ignore")[:300]
-                    raise RuntimeError(f"OpenRouter error {response.status_code}: {body}")
-
-                async for line in response.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue  # keep-alive comments and blank lines
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                    except ValueError:
-                        continue
-
-                    error = chunk.get("error")
-                    if error:
-                        if isinstance(error, dict) and error.get("code") == 429:
-                            raise OpenRouterRateLimited(str(error))
-                        raise RuntimeError(f"OpenRouter error: {error}")
-
-                    choices = chunk.get("choices") or []
-                    if not choices:
-                        continue
-                    delta = choices[0].get("delta") or {}
-
-                    text = delta.get("content")
-                    if text:
-                        content_parts.append(text)
-                        yield ("delta", text)
-
-                    for call in delta.get("tool_calls") or []:
-                        entry = tool_calls.setdefault(
-                            call.get("index", 0),
-                            {"id": None, "type": "function", "function": {"name": "", "arguments": ""}},
-                        )
-                        if call.get("id"):
-                            entry["id"] = call["id"]
-                        function = call.get("function") or {}
-                        if function.get("name"):
-                            entry["function"]["name"] += function["name"]
-                        if function.get("arguments"):
-                            entry["function"]["arguments"] += function["arguments"]
-    except httpx.TimeoutException as error:
-        raise RuntimeError("OpenRouter took too long to answer.") from error
-    except httpx.RequestError as error:
-        raise RuntimeError(f"Could not reach OpenRouter: {error}") from error
-
-    message: dict = {"role": "assistant", "content": "".join(content_parts) or None}
-    if tool_calls:
-        ordered = [tool_calls[i] for i in sorted(tool_calls)]
-        for number, call in enumerate(ordered):
-            call["id"] = call["id"] or f"call_{number}"
-            call["function"]["arguments"] = call["function"]["arguments"] or "{}"
-        message["tool_calls"] = ordered
-    yield ("message", message)
-
 
 async def stream_chat_turn(user_text: str, history: list[dict[str, str]], user_id: str):
     """Run a chat turn, yielding event dicts:
@@ -655,7 +552,7 @@ async def stream_chat_turn(user_text: str, history: list[dict[str, str]], user_i
     for _ in range(MAX_TOOL_ROUNDS):
         message: dict = {}
         streamed = False
-        async for kind, value in _stream_openrouter_round(messages, use_tools=True):
+        async for kind, value in llm.stream_round(messages, TOOL_SPECS):
             if kind == "delta":
                 streamed = True
                 yield {"type": "delta", "text": value}
@@ -681,62 +578,8 @@ async def stream_chat_turn(user_text: str, history: list[dict[str, str]], user_i
             messages.append({"role": "tool", "tool_call_id": tool_call.get("id"), "content": result})
         yield {"type": "tools", "tools": list(tools_used)}
 
-    final_message = await _post_openrouter(messages, use_tools=False)
+    final_message = await llm.post_round(messages, None)
     yield {"type": "final", "reply": clean_ai_text(final_message.get("content") or ""), "tools_used": tools_used}
-
-
-async def _post_openrouter(messages: list[dict], use_tools: bool) -> dict:
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key or api_key == "your_openrouter_api_key_here":
-        raise RuntimeError("Missing real OPENROUTER_API_KEY.")
-
-    model = os.getenv("OPENROUTER_MODEL", "openrouter/free")
-
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": os.getenv("APP_URL", "http://localhost:8000"),
-        "X-Title": os.getenv("APP_NAME", "Yapper AI"),
-    }
-
-    payload = {
-        "model": model,
-        "messages": messages,
-        "temperature": 0.3,
-        "max_tokens": 600,
-    }
-    if use_tools:
-        payload["tools"] = TOOL_SPECS
-
-    try:
-        async with httpx.AsyncClient(timeout=120) as client:
-            response = await client.post(
-                "https://openrouter.ai/api/v1/chat/completions",
-                headers=headers,
-                json=payload,
-            )
-    except httpx.TimeoutException as error:
-        raise RuntimeError("OpenRouter took too long to answer.") from error
-    except httpx.RequestError as error:
-        raise RuntimeError(f"Could not reach OpenRouter: {error}") from error
-
-    if response.status_code == 429:
-        raise OpenRouterRateLimited(response.text)
-
-    if response.status_code >= 400:
-        raise RuntimeError(f"OpenRouter error: {response.text}")
-
-    data = response.json()
-
-    # OpenRouter sometimes reports upstream provider errors (including rate
-    # limits) inside a 200 response body instead of the HTTP status code.
-    error = data.get("error")
-    if error:
-        if error.get("code") == 429:
-            raise OpenRouterRateLimited(str(error))
-        raise RuntimeError(f"OpenRouter error: {error}")
-
-    return data["choices"][0]["message"]
 
 
 def clean_ai_text(text: str) -> str:

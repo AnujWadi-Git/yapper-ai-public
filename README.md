@@ -218,3 +218,20 @@ The `get_weather` tool always uses [AccuWeather](https://developer.accuweather.c
 weather source. Set `ACCUWEATHER_API_KEY` on Render. The free developer key allows about 50 calls a day in total, so location
 lookups are cached for good, results for 15 minutes, and `ACCUWEATHER_DAILY_CALL_BUDGET` (default 45) stops calls before the quota
 runs out. Without a working key the assistant says it can't check the weather.
+
+## AI providers (all free, automatic failover)
+
+Chat uses OpenAI-style chat-completions APIs, tried in this order. A provider takes part only if its key is set; when one is
+rate-limited, down, or misconfigured, the next is used automatically (with a cooldown so a failing one isn't hammered).
+If every provider is limited, the user sees "Yapper is busy right now".
+
+| Order | Provider | Env var (set on Render) | Model (override with) | Get a free key (no card) |
+|---|---|---|---|---|
+| 1 | Custom (any OpenAI-compatible API) | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | `LLM_MODEL` | n/a |
+| 2 | **Groq** (very fast) | `GROQ_API_KEY` | `GROQ_MODEL` (default `llama-3.3-70b-versatile`) | console.groq.com/keys |
+| 3 | Google Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-flash-latest`) | aistudio.google.com/apikey |
+| 4 | OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` (default `openrouter/free`) | openrouter.ai/keys |
+
+Free tiers change often and OpenRouter's is only ~50 requests/day, so set at least two providers. Model names get retired:
+if a provider's logs show `HTTP 404`, set its `*_MODEL` variable to a current model. Startup logs list the active providers.
+Gemini's free tier may use prompts to improve Google's products; Groq's free tier does not train on them by default.
