@@ -15,10 +15,10 @@
       --line-strong: rgba(255, 255, 255, 0.16);
       --text: #ededf2;
       --muted: #8d8d9c;
-      --a1: #7c5cff;
-      --a2: #ff5f8f;
-      --a3: #ffb86b;
-      --grad: linear-gradient(135deg, var(--a1), var(--a2) 55%, var(--a3));
+      --a1: #ffffff;
+      --a2: #d4d4d8;
+      --a3: #8a8a93;
+      --grad: linear-gradient(135deg, #ffffff, #c9c9cf 55%, #8a8a93);
       --serif: "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
       --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
     }
@@ -48,14 +48,15 @@
       border-radius: 50%;
       background:
         radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.28), transparent 36%),
-        linear-gradient(145deg, #3b2f8f, #7c5cff 55%, #ff7a9c);
+        linear-gradient(145deg, #1a1a1f, #3a3a42 55%, #9a9aa3);
       border: 2px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 0 calc(var(--size) * .4) rgba(124, 92, 255, .35);
+      box-shadow: 0 0 calc(var(--size) * .4) rgba(255, 255, 255, .35);
       display: grid;
       place-items: center;
       overflow: hidden;
       flex: 0 0 auto;
       position: relative;
+      filter: grayscale(1) contrast(1.05);
     }
     .avatar.lg { --size: 150px; animation: orbFloat 6s ease-in-out infinite; }
     .avatar.sm { --size: 34px; border-width: 1px; box-shadow: none; margin-top: 0; }
@@ -319,8 +320,8 @@
       align-items: center; justify-content: center;
       position: relative; overflow: hidden;
       background:
-        radial-gradient(60% 50% at 15% 10%, rgba(124,92,255,.26), transparent 60%),
-        radial-gradient(50% 45% at 90% 90%, rgba(255,95,143,.20), transparent 60%),
+        radial-gradient(60% 50% at 15% 10%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(50% 45% at 90% 90%, rgba(255,255,255,.05), transparent 60%),
         var(--bg);
     }
     .auth-screen.visible { display: flex; }
@@ -342,7 +343,7 @@
     .perks { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
     .perks li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: #cfcfda; }
     .perk-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: 0 0 auto;
-      background: var(--panel-2); border: 1px solid var(--line-strong); font-size: 16px; }
+      background: var(--panel-2); border: 1px solid var(--line-strong); font-size: 16px; filter: grayscale(1); }
     .auth-card {
       width: 100%;
       background: rgba(22,22,30,.74);
@@ -368,14 +369,14 @@
       color: var(--text); font-size: 15px; font-family: inherit;
       outline: none; transition: border-color .15s, box-shadow .15s;
     }
-    .auth-field input:focus { border-color: var(--a1); box-shadow: 0 0 0 3px rgba(124,92,255,.25); }
+    .auth-field input:focus { border-color: var(--a1); box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
     .auth-hint { font-size: 12px; color: var(--muted); margin-top: 6px; display: none; }
     .auth-card.signup .auth-hint { display: block; }
-    .auth-error { color: #ff7a90; font-size: 13.5px; min-height: 18px; margin-bottom: 8px; }
+    .auth-error { color: #f2f2f2; font-size: 13.5px; min-height: 18px; margin-bottom: 8px; }
     .btn-primary {
       width: 100%; padding: 14px 16px;
       border-radius: 12px; font-size: 15px; font-weight: 600;
-      color: #fff; background: var(--grad);
+      color: #000; background: var(--grad);
       transition: transform .1s, filter .15s;
     }
     .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
@@ -423,7 +424,7 @@
     .link-btn:hover { background: var(--panel-2); }
 
     .chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative;
-      background: radial-gradient(70% 40% at 50% 0%, rgba(124,92,255,.10), transparent 70%), var(--bg); }
+      background: radial-gradient(70% 40% at 50% 0%, rgba(255,255,255,.05), transparent 70%), var(--bg); }
     .chat-top {
       display: none; align-items: center; gap: 10px;
       padding: 12px 14px; border-bottom: 1px solid var(--line);
@@ -487,7 +488,7 @@
       box-shadow: 0 14px 50px rgba(0,0,0,.45);
       transition: border-color .15s, box-shadow .15s;
     }
-    .composer:focus-within { border-color: rgba(124,92,255,.7); box-shadow: 0 14px 50px rgba(0,0,0,.45), 0 0 0 3px rgba(124,92,255,.18); }
+    .composer:focus-within { border-color: rgba(255,255,255,.7); box-shadow: 0 14px 50px rgba(0,0,0,.45), 0 0 0 3px rgba(255,255,255,.18); }
     .composer textarea {
       flex: 1; resize: none; border: 0; outline: none; background: transparent;
       color: var(--text); font-family: inherit; font-size: 16px; line-height: 1.5;
@@ -497,8 +498,8 @@
     .round-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; transition: background .15s, transform .1s; }
     .mic-btn { color: var(--muted); }
     .mic-btn:hover:not(:disabled) { background: rgba(255,255,255,.07); color: var(--text); }
-    .mic-btn.listening { color: #fff; background: var(--a2); animation: orbTalk 900ms ease-in-out infinite; }
-    .send-btn { background: var(--grad); color: #fff; }
+    .mic-btn.listening { color: #000; background: #fff; animation: orbTalk 900ms ease-in-out infinite; }
+    .send-btn { background: var(--grad); color: #000; }
     .send-btn:hover:not(:disabled) { filter: brightness(1.1); }
     .send-btn:active:not(:disabled) { transform: scale(.93); }
     .footnote { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
