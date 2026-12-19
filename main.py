@@ -173,8 +173,8 @@ SYSTEM_PROMPT = (
     "Never use markdown, bullet points, headings, tables, emojis, or special symbols, because they "
     "sound wrong out loud. Write numbers and units the way you'd say them. "
     "If the user asks for code, put it in a code block. "
-    "For anything about the weather, always use the get_weather tool, which reads AccuWeather, "
-    "and say it's from AccuWeather. If it can't be reached, say so; never guess the weather. "
+    "For anything about the weather, always use the get_weather tool and report what it says. "
+    "If it can't be reached, say so; never guess the weather. "
     "Ask a short follow-up question only when it really helps. "
     "If you are unsure, say so plainly instead of making things up."
 )
@@ -208,7 +208,7 @@ def integration_status():
     """Which integrations are configured on this server. Booleans and model names only, never keys."""
     return {
         "voice": tts.enabled(),
-        "weather_key_set": bool(os.getenv("ACCUWEATHER_API_KEY", "").strip()),
+        "weather": "open-meteo (no key needed)",
         "ai_providers": [provider.name for provider in llm.providers()],
     }
 

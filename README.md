@@ -212,12 +212,13 @@ Environment variables (set on Render; no code change):
 | `ELEVENLABS_API_KEY` (+ `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) | Use ElevenLabs instead. Its free plan is non-commercial and needs attribution. |
 | `TTS_USER_DAILY_CHARS` / `TTS_MONTHLY_CHAR_BUDGET` | Soft limits (defaults 3000 / 100000). In-memory; the provider's own quota is the real cap. |
 
-## Weather (AccuWeather)
+## Weather (Open-Meteo, free, no key)
 
-The `get_weather` tool always uses [AccuWeather](https://developer.accuweather.com); there is deliberately no fallback to another
-weather source. Set `ACCUWEATHER_API_KEY` on Render. The free developer key allows about 50 calls a day in total, so location
-lookups are cached for good, results for 15 minutes, and `ACCUWEATHER_DAILY_CALL_BUDGET` (default 45) stops calls before the quota
-runs out. Without a working key the assistant says it can't check the weather.
+The `get_weather` tool uses [Open-Meteo](https://open-meteo.com): no account or API key, worldwide, about 10,000 calls a day for
+non-commercial use. It returns current conditions (temperature in °F and °C, feels-like, humidity, wind, precipitation), today's
+high/low and rain chance, and tomorrow's with `include_forecast`. "Phoenix, AZ" style place names work (US state abbreviations and
+country names are used to pick the right match). Place lookups are cached for good and results for 10 minutes. Weather data is
+CC BY 4.0, so replies name Open-Meteo as the source. If the service can't be reached the assistant says so instead of guessing.
 
 ## AI providers (all free, automatic failover)
 
