@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import auth
 import conversations
 import rag
+import tts
 from db import get_db
 from models import Conversation, Message, User
 from tools import TOOL_SPECS, execute_tool_call
@@ -68,12 +70,16 @@ def _inline_hashes(tag: str) -> str:
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
-        f"script-src 'self' {_inline_hashes('script')}",
+        # 'wasm-unsafe-eval' lets the self-hosted in-browser voice (Kokoro) compile WebAssembly.
+        f"script-src 'self' 'wasm-unsafe-eval' {_inline_hashes('script')}",
         f"style-src 'self' {_inline_hashes('style')}",
         "style-src-attr 'unsafe-inline'",  # the few style="..." attributes in index.html
         "img-src 'self' data:",
         "font-src 'self' data:",  # Bebas Neue is embedded as a data: URL
-        "connect-src 'self'",
+        # huggingface.co / hf.co: one-time download of the free "Natural" voice model.
+        "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
+        "media-src 'self' blob:",  # premium voice audio is played from a blob: URL
+        "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'self'",
@@ -90,7 +96,7 @@ STATIC_SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
 }
 
-NO_STORE_PREFIXES = ("/auth", "/chat", "/conversations", "/documents")
+NO_STORE_PREFIXES = ("/auth", "/chat", "/conversations", "/documents", "/tts")
 DOCS_PREFIXES = ("/docs", "/redoc", "/openapi.json")  # Swagger UI loads CDN scripts; skip the strict CSP there
 
 
@@ -102,8 +108,15 @@ async def add_security_headers(request: Request, call_next):
         response.headers.setdefault(name, value)
     if not path.startswith(DOCS_PREFIXES):
         response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        # With COOP above, this makes the page cross-origin isolated, which lets the
+        # in-browser voice use several threads (SharedArrayBuffer). Skipped for /docs,
+        # which loads Swagger UI from a CDN.
+        response.headers.setdefault("Cross-Origin-Embedder-Policy", "require-corp")
     if path.startswith(NO_STORE_PREFIXES):
         response.headers.setdefault("Cache-Control", "no-store")
+    elif path.startswith("/static/") and response.status_code == 200:
+        # Only cache successful files; a cached 404 would outlive the fix.
+        response.headers["Cache-Control"] = "public, max-age=604800"
     # Render terminates TLS in front of the app, so trust its forwarded scheme.
     if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
@@ -193,9 +206,32 @@ async def healthz(db: AsyncSession = Depends(get_db)):
     return {"status": "ok"}
 
 
+class TTSRequest(BaseModel):
+    text: str
+
+
+@app.get("/tts/status")
+def tts_status():
+    """Tells the page whether the optional premium voice is available (no secrets)."""
+    return {"premium": tts.enabled(), "provider": tts.PROVIDER or None}
+
+
+@app.post("/tts")
+async def text_to_speech(payload: TTSRequest, user_id: str = Depends(auth.get_current_user_id)):
+    try:
+        audio = await tts.synthesize(user_id, payload.text)
+    except tts.TTSError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+    return Response(content=audio, media_type="audio/mpeg")
+
+
 @app.get("/favicon.ico")
 def favicon():
     return Response(status_code=204)
+
+
+# Self-hosted in-browser voice (Kokoro) bundle + ONNX runtime. See static/kokoro/NOTICE.txt.
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
 @app.post("/auth/signup", response_model=AuthResponse)

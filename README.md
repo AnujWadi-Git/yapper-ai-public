@@ -190,3 +190,24 @@ were verified independently of the OpenRouter call.
 Billing/monetization, admin dashboard, email verification, password reset,
 SadTalker in the public build, ElevenLabs in the public build. Revisit only
 if paying for infrastructure becomes an option.
+
+
+## Voices
+
+Yapper can speak its replies in three ways; users pick one in the sidebar (saved per browser):
+
+| Voice | What it is | Cost |
+|---|---|---|
+| **Standard** | The browser's built-in voice (best one available is auto-picked). | Free |
+| **Natural** | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) running *in the browser* (WebAssembly, multi-threaded when the page is cross-origin isolated). The ~80 MB model downloads once from Hugging Face and is cached. The runtime is self-hosted in `static/kokoro/` (see its `NOTICE.txt`). | Free, unlimited |
+| **Premium** | Fish Audio (default) or ElevenLabs, proxied through `POST /tts` so the key stays on the server. Hidden unless a key is configured. | Free tier / fair use |
+
+If the chosen voice fails or runs out of quota, the rest of the reply continues in a free voice.
+
+**Enable Premium** by adding an environment variable on Render (no code change):
+
+- `FISH_API_KEY`: from fish.audio. Uses the free fair-use model `s3-pro-free` by default (set `FISH_MODEL=s3-pro` to pay per use). Optional `FISH_VOICE_ID` picks a voice from the Fish Voice Library.
+- or `ELEVENLABS_API_KEY` (optional `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`). The ElevenLabs free plan is non-commercial and requires attribution.
+- Optional limits: `TTS_USER_DAILY_CHARS` (default 3000) and `TTS_MONTHLY_CHAR_BUDGET` (default 100000). Both reset when the server restarts; the provider's own quota is the real cap.
+
+The page sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so the in-browser voice can use several threads. Anything new loaded from another origin must be CORS-enabled (or be added to the CSP in `main.py`).
