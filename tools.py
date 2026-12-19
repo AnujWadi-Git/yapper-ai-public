@@ -193,18 +193,34 @@ class _WeatherUnavailable(Exception):
     """Carries a message that is safe to hand to the LLM."""
 
 
+# For /status: the most recent weather failure (HTTP status or error type only, never request data).
+last_weather_error: str | None = None
+
+
+def _wx_note(error: str | None) -> None:
+    global last_weather_error
+    last_weather_error = error
+
+
 def _wx_get(client: httpx.Client, url: str, **params) -> dict:
+    host = httpx.URL(url).host
     try:
         response = client.get(url, params=params)
-    except httpx.HTTPError:
+    except httpx.HTTPError as error:
+        _wx_note(f"{type(error).__name__} reaching {host}")
+        print(f"[weather] {type(error).__name__} reaching {host}")
         raise _WeatherUnavailable("The weather service could not be reached right now.")
     if response.status_code != 200:
-        print(f"[weather] Open-Meteo returned HTTP {response.status_code}")
+        _wx_note(f"HTTP {response.status_code} from {host}")
+        print(f"[weather] Open-Meteo returned HTTP {response.status_code} ({host})")
         raise _WeatherUnavailable("The weather service returned an error, so the weather is unavailable right now.")
     try:
-        return response.json()
+        data = response.json()
     except ValueError:
+        _wx_note(f"unreadable answer from {host}")
         raise _WeatherUnavailable("The weather service returned an unreadable answer.")
+    _wx_note(None)
+    return data
 
 
 def _pick_place(results: list[dict], qualifier: str) -> dict:

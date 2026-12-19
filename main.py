@@ -22,6 +22,7 @@ import auth
 import conversations
 import llm
 import rag
+import tools
 import tts
 from db import SessionLocal, get_db
 from models import Conversation, Message, User
@@ -209,6 +210,7 @@ def integration_status():
     return {
         "voice": tts.enabled(),
         "weather": "open-meteo (no key needed)",
+        "weather_last_error": tools.last_weather_error,
         "ai_providers": [provider.name for provider in llm.providers()],
     }
 
