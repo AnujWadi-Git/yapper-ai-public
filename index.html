@@ -814,7 +814,10 @@
     const voiceStatus = document.getElementById("voiceStatus");
     const NATURAL_VOICE = "af_heart"; // Kokoro's best-rated US English voice
 
-    let voiceMode = localStorage.getItem("yapper_voice") || "standard";
+    // Natural is the default; people with Data Saver on start on Standard instead,
+    // since the voice model is an ~80 MB one-time download.
+    const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+    let voiceMode = localStorage.getItem("yapper_voice") || (saveData ? "standard" : "natural");
     let speakToken = 0;        // bumped to cancel whatever is currently being spoken
     let currentAudio = null;   // <audio> used by Natural/Premium
     let premiumAvailable = false;
@@ -995,7 +998,7 @@
       if (mode === "natural") {
         loadKokoro().catch(() => {});
       } else if (mode === "standard" && !localStorage.getItem("yapper_voice_seen")) {
-        setVoiceStatus("Tip: pick Natural for a much more human voice.");
+        setVoiceStatus("Tip: pick Natural for a more human voice (one-time ~80 MB download).");
       } else {
         setVoiceStatus("");
       }
