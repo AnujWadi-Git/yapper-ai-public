@@ -33,13 +33,14 @@ instead of guessing.") not what it "empowers".
 | `--bg` | `#0b0b0c` | page |
 | `--surface` | `#151516` | inputs, popovers, active rows |
 | `--surface-2` | `#1f1f21` | hover |
-| `--line` | `rgba(255,255,255,.10)` | hairlines and borders |
-| `--line-strong` | `rgba(255,255,255,.22)` | focused/hovered borders |
+| `--line` | `rgba(255,255,255,.10)` | decorative hairlines and dividers only |
+| `--line-strong` | `rgba(255,255,255,.40)` | outlines of controls (inputs, secondary buttons, switch); 3.9:1 on the page |
 | `--text` | `#f5f5f5` | primary text (contrast about 18:1 on `--bg`) |
 | `--muted` | `#a3a3a8` | secondary text (contrast about 7.7:1 on `--bg`) |
 | `--inverse` | `#f5f5f5` on `#0b0b0c` | primary buttons: white fill, black text |
 
-Muted text never goes darker than `--muted` (keeps WCAG AA, avoids low-contrast dark mode).
+Muted text never goes darker than `--muted` (keeps WCAG AA, avoids low-contrast dark mode). Anything that outlines a
+control uses `--line-strong` (non-text contrast needs 3:1); `--line` is for dividers where meaning doesn't depend on the line.
 
 ### Type
 
@@ -53,7 +54,9 @@ labels only. Body: the system UI stack (`ui-sans-serif, system-ui`). One scale, 
 | `--t-body` | 16 / 26 | 400 | chat text and inputs (16 stops iOS zoom) |
 | `--t-title` | 20 / 28 | 500 | section titles |
 | `--t-heading` | 32 / 36 | 600 | auth card heading |
-| `--t-display` | 56 to 96, line .95 | Bebas | page headline |
+| `--t-display` | 48 to 96, line .95 | Bebas | page headline (scales with the window) |
+| `--t-wordmark` | 32 / 32 | Bebas | wordmark |
+| `--t-state` | 40 to 56 | Bebas | voice-mode state label |
 
 `text-wrap: balance` on headings, `text-wrap: pretty` on paragraphs. Numbers that change use
 `font-variant-numeric: tabular-nums`. Chat line length is capped near 68 characters.

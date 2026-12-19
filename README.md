@@ -259,3 +259,9 @@ the active providers and models.
 - **Supabase** pauses an idle free project after about a week; the same `/healthz` ping touches the database.
 - **Render's free hours:** a free workspace gets about 750 instance-hours a month. One always-on service uses about 720, so
   this only fits if it is the only free web service in the workspace.
+
+## Design
+
+`DESIGN.md` is the design system (tokens, anti-"AI slop" rules, micro-interactions, checklist). Read it before changing the UI.
+The page is a single `index.html`; the server hashes its inline script/style at startup for the Content-Security-Policy, so
+restart the server after editing it locally.
