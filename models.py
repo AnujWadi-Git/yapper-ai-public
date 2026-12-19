@@ -1,4 +1,4 @@
-"""SQLAlchemy models for users, conversations, and messages."""
+"""SQLAlchemy models for users, conversations, messages, and revoked session tokens."""
 
 from __future__ import annotations
 
@@ -55,3 +55,17 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
     conversation: Mapped["Conversation"] = relationship(back_populates="messages")
+
+
+class RevokedToken(Base):
+    """A session token (by its JWT "jti") that was logged out before it expired.
+
+    Rows are only needed until the token's own expiry, so they are pruned
+    once ``expires_at`` has passed.
+    """
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(nullable=False, index=True)  # naive UTC
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)

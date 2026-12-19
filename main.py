@@ -185,7 +185,10 @@ async def healthz(db: AsyncSession = Depends(get_db)):
     tier doesn't pause the project for inactivity. Returns no data."""
     try:
         await db.execute(text("SELECT 1"))
-    except Exception:
+    except Exception as error:
+        # Log the cause (never returned to the caller) so a failing keep-awake
+        # run can be diagnosed from the Render logs.
+        print(f"[healthz] database check failed: {type(error).__name__}: {str(error)[:200]}")
         raise HTTPException(status_code=503, detail="database unavailable")
     return {"status": "ok"}
 
@@ -244,9 +247,13 @@ async def login(
 
 
 @app.post("/auth/logout")
-def logout(response: Response, session_token: str | None = Cookie(default=None, alias=auth.COOKIE_NAME)):
+async def logout(
+    response: Response,
+    session_token: str | None = Cookie(default=None, alias=auth.COOKIE_NAME),
+    db: AsyncSession = Depends(get_db),
+):
     if session_token:
-        auth.revoke_token(session_token)
+        await auth.revoke_token(session_token, db)
     auth.clear_session_cookie(response)
     return {"ok": True}
 

@@ -1,9 +1,9 @@
 """Auth layer: password hashing, JWT session tokens, login rate limiting.
 
-Session state lives entirely in a signed JWT held in an HttpOnly cookie
-(not localStorage, to keep it out of reach of XSS). There is no server-side
-session store or refresh-token rotation -- fine for this MVP's scope; if that
-changes, revisit.
+Session state lives in a signed JWT held in an HttpOnly cookie (not
+localStorage, to keep it out of reach of XSS). Logging out revokes the token's
+"jti" in the database (``revoked_tokens``), so a logged-out token stays dead
+across restarts and redeploys. There is no refresh-token rotation.
 """
 
 from __future__ import annotations
@@ -18,7 +18,13 @@ from threading import Lock
 import bcrypt
 import jwt
 from dotenv import load_dotenv
-from fastapi import Cookie, HTTPException, Request
+from fastapi import Cookie, Depends, HTTPException, Request
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from db import get_db
+from models import RevokedToken
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
@@ -40,12 +46,11 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-# Revoked-token guard for logout. Keyed by the token's own "jti" claim rather
-# than the raw token so revoked entries don't hold the full JWT in memory.
-# In-memory and per-process, same tradeoff as the rate limiter above: it
-# resets on restart/redeploy, meaning any pre-restart logout stops being
-# enforced -- fine for this MVP's traffic, revisit if that changes.
-_revoked_jtis: set[str] = set()
+# Logout revocation is stored in Postgres (``revoked_tokens``, keyed by the
+# token's "jti" claim rather than the raw token). The in-memory dict below is
+# only a fast path for tokens this process already knows are revoked; the
+# database is the source of truth, so revocations survive restarts/redeploys.
+_known_revoked: dict[str, float] = {}  # jti -> unix expiry
 _revoked_lock = Lock()
 
 
@@ -57,38 +62,68 @@ def create_access_token(user_id: str) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> str | None:
+def _decode_payload(token: str) -> dict | None:
+    """Verify signature + expiry. Does NOT check revocation."""
     if not JWT_SECRET:
         return None
     try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except jwt.PyJWTError:
         return None
+
+
+async def _is_revoked(jti: str | None, db: AsyncSession) -> bool:
+    if not jti:
+        # Tokens issued before revocation existed carry no jti and can't be
+        # individually revoked; they simply age out (max 30 days).
+        return False
     with _revoked_lock:
-        if payload.get("jti") in _revoked_jtis:
-            return None
-    return payload.get("sub")
+        if jti in _known_revoked:
+            return True
+    found = await db.scalar(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+    if found:
+        with _revoked_lock:
+            _known_revoked[jti] = time.time() + JWT_EXPIRE_DAYS * 24 * 3600
+        return True
+    return False
 
 
-def revoke_token(token: str) -> None:
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-    except jwt.PyJWTError:
+async def revoke_token(token: str, db: AsyncSession) -> None:
+    """Persist a logout. Safe to call twice and with invalid/expired tokens."""
+    payload = _decode_payload(token)
+    if not payload:
         return
     jti = payload.get("jti")
     if not jti:
         return
+    expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc).replace(tzinfo=None)
+
+    await db.execute(
+        pg_insert(RevokedToken)
+        .values(jti=jti, expires_at=expires_at)
+        .on_conflict_do_nothing(index_elements=["jti"])
+    )
+    # Housekeeping: a revoked token that has expired on its own no longer needs a row.
+    await db.execute(
+        delete(RevokedToken).where(RevokedToken.expires_at < datetime.now(timezone.utc).replace(tzinfo=None))
+    )
+    await db.commit()
+
     with _revoked_lock:
-        _revoked_jtis.add(jti)
+        now = time.time()
+        for known_jti in [j for j, exp in _known_revoked.items() if exp < now]:
+            del _known_revoked[known_jti]
+        _known_revoked[jti] = float(payload["exp"])
 
 
 async def get_current_user_id(
     session_token: str | None = Cookie(default=None, alias=COOKIE_NAME),
+    db: AsyncSession = Depends(get_db),
 ) -> str:
-    user_id = decode_access_token(session_token) if session_token else None
-    if not user_id:
+    payload = _decode_payload(session_token) if session_token else None
+    if not payload or not payload.get("sub") or await _is_revoked(payload.get("jti"), db):
         raise HTTPException(status_code=401, detail="Please sign in to continue.")
-    return user_id
+    return payload["sub"]
 
 
 def set_session_cookie(response, token: str) -> None:

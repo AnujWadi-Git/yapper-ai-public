@@ -4,7 +4,7 @@ Connects through Supabase's Supavisor pooler in transaction mode (port 6543),
 which is what makes Postgres reachable from Render's free tier (IPv4-only)
 and keeps connection counts low across cold starts. Transaction-mode pooling
 doesn't support server-side prepared statements, so asyncpg's statement
-cache is disabled below -- without that, queries intermittently fail with
+cache (and SQLAlchemy's own) is disabled below -- without that, queries intermittently fail with
 "prepared statement already exists" errors.
 """
 
@@ -16,6 +16,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
@@ -40,8 +41,18 @@ def _to_asyncpg_url(url: str) -> str:
     return url
 
 
+# SQLAlchemy keeps its own prepared-statement cache on top of asyncpg's.
+# Behind a transaction-mode pooler a cached statement can be replayed on a
+# different backend connection, failing with "prepared statement ... does not
+# exist". Both caches must be off: this URL option is SQLAlchemy's, and
+# statement_cache_size below is asyncpg's. See the SQLAlchemy docs section
+# "Prepared Statement Name with PGBouncer".
+_ENGINE_URL = make_url(_to_asyncpg_url(DATABASE_URL)).update_query_dict(
+    {"prepared_statement_cache_size": "0"}
+)
+
 engine = create_async_engine(
-    _to_asyncpg_url(DATABASE_URL),
+    _ENGINE_URL,
     connect_args={
         "statement_cache_size": 0,
         "prepared_statement_name_func": _unique_statement_name,

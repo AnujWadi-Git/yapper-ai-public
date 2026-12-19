@@ -31,6 +31,8 @@ similar after any deploy that adds a new required env var.
 - [x] Auth (signup/login, bcrypt, JWT in HttpOnly cookie, login rate limiting)
       — `/auth/signup`, `/auth/login`, `/auth/logout`, `/auth/me`. `/chat` and
       `/documents/*` now require a signed-in session; the `X-User-Id` stub is gone.
+      Logout revokes the session token's `jti` in the `revoked_tokens` table, so it
+      stays logged out across restarts and redeploys.
 - [x] Conversation persistence — `/chat` now saves every user/assistant
       message to `conversations`/`messages`, keyed to the signed-in user.
       `GET /conversations` lists a user's threads, `GET
