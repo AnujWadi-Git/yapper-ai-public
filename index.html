@@ -167,15 +167,16 @@
     /* ---------- Auth ---------- */
     .auth-screen { display: none; min-height: 100dvh; padding: var(--s6) var(--s5); }
     .auth-screen.visible { display: grid; place-items: center; }
-    .auth-grid { width: min(1040px, 100%); display: grid; grid-template-columns: 1.1fr 0.9fr; gap: var(--s8); align-items: center; }
+    .auth-column { width: min(400px, 100%); display: grid; gap: var(--s4); justify-items: center; text-align: center; }
     .wordmark { font-family: var(--display); font-size: var(--t-wordmark); line-height: 32px; letter-spacing: .06em; display: flex; align-items: center; gap: var(--s3); }
-    .auth-hero { display: grid; gap: var(--s6); align-content: center; }
-    .auth-headline { font-family: var(--display); font-weight: 400; font-size: clamp(64px, 10vw, 120px); line-height: .92; letter-spacing: .01em; }
-    .auth-sub { font-size: var(--t-title); line-height: 28px; color: var(--muted); max-width: 30ch; }
-    .demo { display: grid; gap: var(--s3); max-width: 420px; }
-    .demo .you { justify-self: end; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s2) var(--s4); font-size: var(--t-body-sm); line-height: 20px; }
-    .demo .yapper { display: flex; gap: var(--s3); align-items: flex-start; font-size: var(--t-body-sm); line-height: 20px; }
-    .demo .yapper span { padding-top: 6px; }
+    .auth-headline { font-family: var(--display); font-weight: 400; font-size: clamp(56px, 12vw, 88px); line-height: .92; letter-spacing: .01em; }
+    .auth-sub { line-height: 24px; color: var(--muted); max-width: 34ch; }
+    .auth-providers { width: 100%; display: grid; gap: var(--s3); margin-top: var(--s3); }
+    .auth-providers .btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--s3); text-decoration: none; }
+    .auth-providers .btn:disabled { color: var(--muted); cursor: default; transform: none; }
+    .tag { font-size: var(--t-caption); line-height: 16px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 var(--s2); }
+    .auth-card { width: 100%; text-align: left; }
+    .auth-card[hidden] { display: none; }
     .auth-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s6); display: grid; gap: var(--s4); }
     .auth-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: var(--s1); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r1); }
     .auth-pill { position: absolute; top: var(--s1); bottom: var(--s1); left: var(--s1); width: calc(50% - var(--s1)); background: var(--surface-2); border-radius: 6px;
@@ -283,7 +284,19 @@
     .msg.user { justify-content: flex-end; }
     .msg.user .bubble { max-width: min(80%, 60ch); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s2) var(--s4); white-space: pre-wrap; overflow-wrap: anywhere; }
     .msg.bot .body { flex: 1; min-width: 0; max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: var(--s1); }
-    .msg.bot .avatar.sm { margin-top: 2px; }
+
+    /* ---------- The one moving face, at the top ---------- */
+    .stage { display: grid; justify-items: center; padding: var(--s4) var(--s4) var(--s2); }
+    .stage .avatar { --size: 72px; }
+    .main-app:has(.welcome) .stage .avatar { --size: clamp(96px, 18vh, 148px); }
+    .avatar.live { animation: breathe 4.5s ease-in-out infinite; }
+    .avatar .eye { animation: none; }
+    .avatar.live .eye { animation: blink 5s infinite; }
+    @keyframes breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.025); } }
+    .main-app:has(.typing) .stage .eyebrow.left { transform: rotate(-10deg) translateY(-3px); }
+    .main-app:has(.typing) .stage .eyebrow.right { transform: rotate(10deg) translateY(-3px); }
+    .main-app:has(.mic-btn.listening) .stage .avatar { outline: 2px solid var(--text); outline-offset: var(--s2); }
+    @media (max-height: 560px) { .stage .avatar, .main-app:has(.welcome) .stage .avatar { --size: 56px; } }
     .body strong { font-weight: 600; }
     .body code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--t-body-sm); background: var(--surface); border: 1px solid var(--line); padding: 1px var(--s2); border-radius: 6px; }
     .body pre { white-space: pre; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r1); padding: var(--s3) var(--s4); margin: var(--s2) 0; }
@@ -295,8 +308,9 @@
     @keyframes typing { 0%, 80%, 100% { transform: scale(.7); } 40% { transform: scale(1); } }
 
     /* welcome: left aligned, plain list rows (no card grid, no eyebrow tags) */
-    .welcome { display: grid; gap: var(--s5); padding-top: var(--s5); justify-items: start; }
-    .welcome h1 { font-family: var(--display); font-weight: 400; font-size: clamp(48px, min(9vw, 11vh), 96px); line-height: .95; letter-spacing: .01em; }
+    .welcome { display: grid; gap: var(--s5); padding-top: var(--s3); justify-items: center; text-align: center; }
+    .welcome .asks { width: 100%; text-align: left; }
+    .welcome h1 { font-family: var(--display); font-weight: 400; font-size: clamp(40px, min(8vw, 7vh), 64px); line-height: .95; letter-spacing: .01em; }
     .welcome p { color: var(--muted); max-width: 44ch; }
     .asks { display: grid; width: 100%; border-top: 1px solid var(--line); margin-top: var(--s2); }
     .ask { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 56px; padding: var(--s3) 0; text-align: left; border-bottom: 1px solid var(--line);
@@ -354,7 +368,6 @@
       .chat-top { display: flex; }
       .chat-box { padding: var(--s5) var(--s4) var(--s3); }
       .composer-wrap { padding: var(--s2) var(--s3) var(--s3); }
-      .auth-grid { grid-template-columns: 1fr; gap: var(--s6); }
       .auth-card { padding: var(--s5); }
     }
 
@@ -371,7 +384,7 @@
 </head>
 <body>
   <div id="bootBanner" class="boot" hidden>
-    <div class="wordmark"><div class="avatar nav" data-avatar></div>Yapper</div>
+    <div class="wordmark">Yapper</div>
     <p id="bootBannerText">Waking the server up. The first visit after a quiet spell takes up to a minute.</p>
   </div>
 
@@ -379,7 +392,7 @@
 
   <!-- 404: the server sends this page with status 404 for unknown URLs -->
   <section id="notFound" class="not-found">
-    <div class="wordmark"><div class="avatar nav" data-avatar></div>Yapper</div>
+    <div class="wordmark">Yapper</div>
     <h1>404</h1>
     <p>That page doesn't exist. The chat is at the home page.</p>
     <a class="btn btn-primary" href="/">Back to Yapper</a>
@@ -387,18 +400,24 @@
 
   <!-- Auth: shown until a session cookie is confirmed -->
   <section id="authScreen" class="auth-screen">
-    <div class="auth-grid">
-      <div class="auth-hero">
-        <div class="wordmark"><div class="avatar nav" data-avatar></div>Yapper</div>
-        <h1 class="auth-headline">Ask it out loud.</h1>
-        <p class="auth-sub">Yapper answers by voice. It checks the real weather, news and exchange rates instead of guessing.</p>
-        <div class="demo" aria-hidden="true">
-          <div class="you">Will it rain in Seattle tomorrow?</div>
-          <div class="yapper"><div class="avatar sm" data-avatar></div><span>Light rain, about half an inch. Take a jacket.</span></div>
-        </div>
+    <div class="auth-column">
+      <div class="avatar lg happy live" data-avatar></div>
+      <div class="wordmark">Yapper</div>
+      <h1 class="auth-headline">Ask it out loud.</h1>
+      <p class="auth-sub">Yapper answers by voice. It checks the real weather, news and exchange rates instead of guessing.</p>
+      <div class="auth-providers">
+        <a id="googleButton" class="btn btn-primary" href="/auth/google/start">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.2 10.2v3.9h5.5c-.25 1.4-1.7 4.1-5.5 4.1a6.2 6.2 0 0 1 0-12.4c1.9 0 3.2.8 3.9 1.5l2.7-2.6C17.1 3.1 14.9 2 12.2 2a10 10 0 1 0 0 20c5.8 0 9.6-4 9.6-9.8 0-.7-.07-1.3-.17-2z"/></svg>
+          <span>Continue with Google</span>
+        </a>
+        <button class="btn btn-secondary" type="button" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.15-2.8.85-3.5.85s-1.8-.83-3-.8c-1.55.02-3 .9-3.8 2.3-1.6 2.8-.4 7 1.15 9.3.77 1.1 1.7 2.4 2.9 2.35 1.15-.05 1.6-.75 3-.75s1.8.75 3 .72c1.25-.02 2.03-1.14 2.8-2.26.88-1.3 1.24-2.55 1.26-2.6-.03-.02-2.4-.93-2.42-3.8zM14.1 5.8c.63-.77 1.06-1.84.94-2.9-.9.04-2 .6-2.65 1.37-.58.67-1.1 1.76-.96 2.8 1 .08 2.03-.5 2.67-1.27z"/></svg>
+          <span>Continue with Apple</span><span class="tag">Soon</span>
+        </button>
+        <button id="emailButton" class="btn btn-secondary" type="button" aria-expanded="false" aria-controls="authCard"><span>Continue with email</span></button>
       </div>
 
-      <div id="authCard" class="auth-card">
+      <div id="authCard" class="auth-card" hidden>
         <div id="authTabs" class="auth-tabs" role="tablist" data-mode="login">
           <div class="auth-pill" aria-hidden="true"></div>
           <button id="tabLogin" class="auth-tab" type="button" role="tab" aria-selected="true">Log in</button>
@@ -426,7 +445,7 @@
 
     <aside class="sidebar">
       <div class="side-top">
-        <div class="wordmark"><div class="avatar nav happy" id="avatar" data-avatar></div>Yapper</div>
+        <div class="wordmark">Yapper</div>
       </div>
 
       <div class="side-actions">
@@ -465,6 +484,8 @@
         <div class="wordmark">Yapper</div>
       </div>
 
+      <div class="stage"><div class="avatar happy live" id="avatar" data-avatar></div></div>
+
       <div id="chatBox" class="chat-box"><div id="chatInner" class="chat-inner"></div></div>
 
       <div class="composer-wrap">
@@ -491,7 +512,7 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
     <div id="voiceStage" class="voice-stage" data-state="idle">
-      <div class="avatar happy xl" data-avatar></div>
+      <div class="avatar happy xl live" data-avatar></div>
       <div id="voiceModeState" class="voice-mode-state">Tap to talk</div>
       <div id="voiceModeHint" class="voice-mode-hint"></div>
     </div>
@@ -508,6 +529,8 @@
     const authError = document.getElementById("authError");
     const authEmail = document.getElementById("authEmail");
     const authPassword = document.getElementById("authPassword");
+    const authCard = document.getElementById("authCard");
+    const emailButton = document.getElementById("emailButton");
     const authSubmit = document.getElementById("authSubmit");
     const authSubmitLabel = document.getElementById("authSubmitLabel");
     const authTabs = document.getElementById("authTabs");
@@ -542,18 +565,9 @@
       });
     }
 
-    function createAvatar(extraClass) {
-      const el = document.createElement("div");
-      el.className = "avatar happy " + extraClass;
-      el.innerHTML = AVATAR_INNER;
-      return el;
-    }
-
-    // Which avatars animate while Yapper talks: sidebar, hero, and the newest reply.
+    // Only the face at the top (or the big one in voice mode) talks.
     function setSpeaking(on) {
-      const targets = [avatar, ...document.querySelectorAll(".welcome .avatar, .voice-stage .avatar")];
-      const botAvatars = chatInner ? chatInner.querySelectorAll(".msg.bot .avatar") : [];
-      if (botAvatars.length) targets.push(botAvatars[botAvatars.length - 1]);
+      const targets = [avatar, document.querySelector(".voice-stage .avatar")];
       document.querySelectorAll(".avatar.speaking").forEach((el) => el.classList.remove("speaking"));
       if (on) targets.forEach((el) => el && el.classList.add("speaking"));
     }
@@ -820,7 +834,7 @@
       } else if (lower.includes("maybe") || lower.includes("let's think") || lower.includes("question")) {
         mood = "thinking";
       }
-      document.querySelectorAll(".avatar").forEach((el) => {
+      document.querySelectorAll(".avatar.live").forEach((el) => {
         el.classList.remove("happy", "thinking", "serious", "excited");
         el.classList.add(mood);
       });
@@ -868,7 +882,6 @@
         bubble.textContent = text;
         row.appendChild(bubble);
       } else {
-        const mini = createAvatar("sm");
         const body = document.createElement("div");
         body.className = "body";
         if (className.includes("loading")) {
@@ -876,7 +889,6 @@
         } else {
           body.innerHTML = formatText(text);
         }
-        row.appendChild(mini);
         row.appendChild(body);
       }
 
@@ -922,7 +934,6 @@
       const wrap = document.createElement("div");
       wrap.className = "welcome";
       wrap.innerHTML =
-        '<div class="avatar md happy" data-avatar></div>' +
         "<h1>What do you want to know?</h1>" +
         "<p>Type a question, or open voice mode and talk. Yapper looks things up before it answers.</p>";
       const asks = document.createElement("div");
@@ -937,7 +948,6 @@
         asks.appendChild(ask);
       }
       wrap.appendChild(asks);
-      hydrateAvatars(wrap);
       chatInner.appendChild(wrap);
     }
 
@@ -1602,7 +1612,7 @@
     function updateLook() {
       lookFrame = 0;
       if (!lastPointer) return;
-      document.querySelectorAll(".avatar").forEach((el) => {
+      document.querySelectorAll(".avatar.live").forEach((el) => {
         const rect = el.getBoundingClientRect();
         if (!rect.width) return;
         const dx = lastPointer.x - (rect.left + rect.width / 2);
@@ -1666,10 +1676,12 @@
         const data = await response.json();
 
         if (!response.ok) {
+          // Validation errors come back as a list; show the first one in plain words.
+          const detail = Array.isArray(data.detail) ? data.detail[0].msg.replace(/^Value error, /, "") : data.detail;
           authError.textContent =
             response.status === 429
               ? "Too many tries. Wait a few minutes and try again."
-              : data.detail || "Something went wrong. Try again.";
+              : detail || "Something went wrong. Try again.";
           return;
         }
 
@@ -1683,6 +1695,22 @@
         authSubmit.disabled = false;
       }
     }
+
+    function openEmailForm(open) {
+      authCard.hidden = !open;
+      emailButton.setAttribute("aria-expanded", String(open));
+    }
+    emailButton.addEventListener("click", () => {
+      openEmailForm(authCard.hidden);
+      if (!authCard.hidden) authEmail.focus();
+    });
+
+    const AUTH_ERRORS = {
+      google_off: "Google sign-in isn't set up yet. Use your email for now.",
+      google_failed: "Google sign-in didn't finish. Try again.",
+      use_password: "That email already has a password. Log in with your email and password.",
+      too_many: "Too many new accounts from here. Wait a while and try again."
+    };
 
     authSubmit.addEventListener("click", submitAuth);
     authEmail.addEventListener("keydown", (event) => { if (event.key === "Enter") authPassword.focus(); });
@@ -1703,8 +1731,11 @@
       mainApp.classList.remove("visible");
       account.style.display = "none";
       authScreen.classList.add("visible");
-      authError.textContent = message || "";
       setAuthMode("login");
+      const code = new URLSearchParams(location.search).get("auth_error");
+      if (code) history.replaceState(null, "", "/");
+      authError.textContent = message || AUTH_ERRORS[code] || "";
+      openEmailForm(Boolean(authError.textContent));
     }
 
     async function enterApp(email) {

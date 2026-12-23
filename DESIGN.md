@@ -115,3 +115,7 @@ placeholder or lorem text; keyboard focus always visible.
 
 When editing the UI: read this file first, reuse the tokens above, do not introduce a new color, font size, spacing
 value or easing curve, and check the result in a real browser at desktop and 375px widths before pushing.
+
+## The face
+
+One moving face per screen, at the top (front page, chat, voice mode). It breathes, blinks, follows the cursor, thinks, listens and talks. No other faces anywhere.

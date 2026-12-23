@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import auth
 import conversations
+import google_auth
 import llm
 import rag
 import tools
@@ -55,6 +56,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(google_auth.router)
 
 
 # ---------- Security headers ----------
@@ -146,7 +150,6 @@ class MessageOut(BaseModel):
 class SignupRequest(BaseModel):
     email: EmailStr
     password: str
-
     @field_validator("password")
     @classmethod
     def password_min_length(cls, value: str) -> str:

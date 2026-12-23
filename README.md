@@ -265,3 +265,11 @@ the active providers and models.
 `DESIGN.md` is the design system (tokens, anti-"AI slop" rules, micro-interactions, checklist). Read it before changing the UI.
 The page is a single `index.html`; the server hashes its inline script/style at startup for the Content-Security-Policy, so
 restart the server after editing it locally.
+
+## Google sign-in (optional, free)
+
+1. In Google Cloud Console, open *Google Auth Platform*, set up the consent screen (External), then create an OAuth client of type *Web application*.
+2. Add the authorised redirect URI `https://yapper-ai-public.onrender.com/auth/google/callback` (and `http://localhost:8000/auth/google/callback` for local runs).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Render's environment variables.
+
+Until both are set, the Google button says it isn't set up yet. Apple sign-in is not built: it needs a paid Apple Developer account.
