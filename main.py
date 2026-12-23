@@ -214,7 +214,8 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.get("/")
 def home():
-    return FileResponse(BASE_DIR / "index.html")
+    # no-cache: browsers must check for a new version, so updates show up on a normal reload.
+    return FileResponse(BASE_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 SITE_URL = "https://yapper-ai-public.onrender.com"

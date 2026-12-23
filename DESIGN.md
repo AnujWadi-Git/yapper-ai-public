@@ -118,7 +118,7 @@ value or easing curve, and check the result in a real browser at desktop and 375
 
 ## The face
 
-One moving face per screen, at the top (front page, chat, voice mode). Its eyes follow the cursor; it blinks, thinks, listens and talks. No other faces anywhere.
+One moving face per screen, at the top (front page, chat, voice mode). It stays fixed in place; only its eyeballs move. It thinks, listens and talks. No other faces anywhere.
 
 ## Front page
 
@@ -129,3 +129,5 @@ Layout ideas from MotionSites' free "Fiverooms" page, in our colors, type and wo
 A golden retriever head, transparent background (`logo/`). The app layers that art so the eyes follow the cursor, the ears flap when it talks, it blinks, and it barks on request or when tapped. It is the one colored thing in the interface.
 
 No looping zoom or breathing on the dog or the mic.
+
+The dog never moves, tilts or zooms as a whole, and nothing on it moves while idle except the eyeballs following the cursor. Ears and jaw move only while it talks or barks.
