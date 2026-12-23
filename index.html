@@ -213,6 +213,46 @@
       .auth-column { justify-self: stretch; width: 100%; }
       .tiles, .about { grid-template-columns: 1fr; }
     }
+    /* ---------- Front page motion: scroll position drives it (--p runs 0 to 1 per section) ---------- */
+    .auth-screen { overflow-x: clip; }
+    .auth-headline .line { display: block; white-space: nowrap; }
+    .motion .auth-headline .line { translate: calc(var(--p, 0) * var(--dir) * 18vw) 0; }
+    .motion .auth-headline .ch { display: inline-block; animation: ch-rise 700ms var(--ease) both; animation-delay: calc(var(--i) * 40ms); }
+    @keyframes ch-rise { from { transform: translateY(105%) rotate(8deg); clip-path: inset(0 0 100% 0); } to { transform: none; clip-path: inset(-20% -20% -20% -20%); } }
+    .motion .wall { translate: 0 calc(var(--p, 0) * -220px); }
+    .motion .auth-column { translate: 0 calc(var(--p, 0) * -90px); }
+
+    .deck-scroll { height: 420vh; }
+    .deck-pin { position: sticky; top: 0; height: 100dvh; overflow: hidden; display: grid; place-items: center; perspective: 1400px; }
+    .bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 1.2vw; }
+    .bars i { width: 1vw; height: 56vh; border-radius: 999px; background: var(--surface-2); transform: scaleY(.1); }
+    .deck { position: relative; width: min(760px, calc(100% - 2 * var(--s5))); height: min(440px, 64dvh); transform-style: preserve-3d; }
+    .card { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s5); padding: var(--s6); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r2); }
+    .card:nth-child(even) { background: var(--text); color: var(--bg); }
+    .card .q { font-family: var(--display); font-size: clamp(40px, 7vw, 88px); line-height: .95; }
+    .card .a { font-size: var(--t-title); line-height: 28px; max-width: 36ch; }
+    .card small { font: var(--t-caption)/16px ui-monospace, "SF Mono", Menlo, monospace; text-transform: uppercase; }
+
+    .say-scroll { height: 260vh; }
+    .say-pin { position: sticky; top: 0; height: 100dvh; display: grid; align-content: center; }
+    .say-pin .statement { padding-top: 0; padding-bottom: 0; }
+
+    .motion .tile { transform: translateY(calc((1 - var(--p, 0)) * var(--lag))) rotate(calc((1 - var(--p, 0)) * var(--tilt))); }
+    .slide { padding: 120px 0 0; overflow: hidden; font-family: var(--display); font-size: clamp(96px, 22vw, 340px); line-height: .9; white-space: nowrap; }
+    .slide div { translate: calc(var(--p, 0) * -60vw) 0; }
+    .slide div:nth-child(2) { color: transparent; -webkit-text-stroke: 2px var(--text); translate: calc(var(--p, 0) * 60vw - 60vw) 0; }
+    .motion .about > div { border-top: 0; position: relative; }
+    .motion .about > div::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--text); transform-origin: left; transform: scaleX(var(--p, 0)); }
+    .motion .about > div > * { translate: 0 calc((1 - var(--p, 0)) * 48px); }
+    @media (max-width: 860px) { .card { padding: var(--s5); } .bars { gap: 2vw; } .bars i { width: 1.6vw; } }
+
+    /* without motion the pinned sections are ordinary stacked blocks */
+    .auth-screen:not(.motion) .deck-scroll, .auth-screen:not(.motion) .say-scroll { height: auto; }
+    .auth-screen:not(.motion) .deck-pin, .auth-screen:not(.motion) .say-pin { position: static; height: auto; padding: var(--s8) 0; }
+    .auth-screen:not(.motion) .deck { display: grid; gap: var(--s4); height: auto; }
+    .auth-screen:not(.motion) .card { position: static; }
+    .auth-screen:not(.motion) .bars { display: none; }
+
     .field { display: grid; gap: var(--s2); }
     .field label { font-size: var(--t-body-sm); line-height: 20px; color: var(--muted); }
     .field input { width: 100%; min-height: 44px; padding: 0 var(--s3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r1); outline: none;
@@ -433,7 +473,7 @@
     <div class="hero">
       <div id="wall" class="wall" aria-hidden="true"></div>
       <div>
-        <h1 class="auth-headline">Ask it<br>out loud.</h1>
+        <h1 class="auth-headline"><span class="line" style="--dir:-1">Ask it</span> <span class="line" style="--dir:1">out loud.</span></h1>
         <p class="auth-sub">A free voice assistant. It checks the real weather, news and exchange rates instead of guessing.</p>
       </div>
       <div class="auth-column">
@@ -476,18 +516,34 @@
     </div>
     </div>
 
-    <p id="statement" class="statement">Yapper looks it up before it opens its mouth. Then it says the answer out loud, short and plain, the way a person would.</p>
-    <div class="tiles">
-      <div class="tile"><strong>6</strong><p>Live tools: weather, news, Wikipedia, currency, calculator, clock</p></div>
-      <div class="tile"><strong>20</strong><p>Messages a day on every account, at no cost</p></div>
-      <div class="tile"><strong>0</strong><p>Dollars. There is no paid plan and no card to enter</p></div>
+    <div class="deck-scroll" data-scroll="pin">
+      <div class="deck-pin">
+        <div id="bars" class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="deck">
+          <article class="card"><p class="q">Will it rain in Seattle tomorrow?</p><div><p class="a">Light rain, about half an inch. Take a jacket.</p><small>Example · Weather</small></div></article>
+          <article class="card"><p class="q">What's big in tech today?</p><div><p class="a">Here are the three stories people are talking about most.</p><small>Example · News</small></div></article>
+          <article class="card"><p class="q">How much is 250 dollars in rupees?</p><div><p class="a">I'll check today's rate and do the sum for you.</p><small>Example · Exchange rates</small></div></article>
+          <article class="card"><p class="q">Explain RAG like I'm busy.</p><div><p class="a">It looks things up first, then writes the answer from what it found.</p><small>Example · Plain talk</small></div></article>
+        </div>
+      </div>
     </div>
+    <div class="say-scroll" data-scroll="pin">
+      <div class="say-pin">
+        <p id="statement" class="statement">Yapper looks it up before it opens its mouth. Then it says the answer out loud, short and plain, the way a person would.</p>
+      </div>
+    </div>
+    <div class="tiles" data-scroll="enter">
+      <div class="tile" style="--lag:120px;--tilt:-3deg"><strong data-count="6">6</strong><p>Live tools: weather, news, Wikipedia, currency, calculator, clock</p></div>
+      <div class="tile" style="--lag:260px;--tilt:2deg"><strong data-count="20">20</strong><p>Messages a day on every account, at no cost</p></div>
+      <div class="tile" style="--lag:400px;--tilt:-2deg"><strong data-count="0">0</strong><p>Dollars. There is no paid plan and no card to enter</p></div>
+    </div>
+    <div class="slide" data-scroll="cross" aria-hidden="true"><div>Talk to it. Talk to it.</div><div>Or type. Or type. Or type.</div></div>
     <div class="about">
       <h2>Good to know</h2>
-      <div><h3>Is Yapper free?</h3><p>Yes. There is no paid plan. Each account can send 20 messages a day.</p></div>
-      <div><h3>Can I talk instead of typing?</h3><p>Yes. Voice mode listens, answers out loud and listens again. It needs a microphone and a browser with speech recognition, such as Chrome or Safari.</p></div>
-      <div><h3>Where do answers come from?</h3><p>For weather, news, exchange rates, sums, the time and Wikipedia facts, Yapper calls a live source first. Other answers come from the AI model, which can be wrong.</p></div>
-      <div><h3>Do I need a phone number?</h3><p>No. It is optional and in beta testing.</p></div>
+      <div data-scroll="enter"><h3>Is Yapper free?</h3><p>Yes. There is no paid plan. Each account can send 20 messages a day.</p></div>
+      <div data-scroll="enter"><h3>Can I talk instead of typing?</h3><p>Yes. Voice mode listens, answers out loud and listens again. It needs a microphone and a browser with speech recognition, such as Chrome or Safari.</p></div>
+      <div data-scroll="enter"><h3>Where do answers come from?</h3><p>For weather, news, exchange rates, sums, the time and Wikipedia facts, Yapper calls a live source first. Other answers come from the AI model, which can be wrong.</p></div>
+      <div data-scroll="enter"><h3>Do I need a phone number?</h3><p>No. It is optional and in beta testing.</p></div>
     </div>
   </section>
 
@@ -1788,6 +1844,7 @@
       mainApp.classList.remove("visible");
       account.style.display = "none";
       authScreen.classList.add("visible");
+      window.dispatchEvent(new Event("resize"));   // redraw the scroll effects
       setAuthMode("login");
       const code = new URLSearchParams(location.search).get("auth_error");
       if (code) history.replaceState(null, "", "/");
@@ -1844,26 +1901,86 @@
     const WALL = ["will it rain tomorrow", "what's 250 dollars in rupees", "top tech stories today", "explain RAG in two sentences", "what time is it in Tokyo", "who was Ada Lovelace", "is it jacket weather", "18 percent of 64"];
     document.getElementById("wall").textContent = Array.from({ length: 160 }, (_, i) => WALL[(i * 5 + (i >> 3)) % WALL.length]).join("  /  ");
 
-    // The statement lights up word by word as it scrolls into view; a thin line shows how far down you are.
+    // Scroll drives the front page. Each [data-scroll] block gets --p from 0 to 1:
+    // "pin" while it is held on screen, "enter" as it comes up into view, "cross" while it passes through.
     const statement = document.getElementById("statement");
     const scrollLine = document.getElementById("scrollLine");
-    const stillness = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hero = document.querySelector(".hero");
+    const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const words = statement.textContent.trim().split(/\s+/).map((word) => {
       const span = document.createElement("span");
       span.textContent = word + " ";
       return span;
     });
     statement.replaceChildren(...words);
-    function onScroll() {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      scrollLine.style.transform = "scaleX(" + (max > 0 ? window.scrollY / max : 0) + ")";
-      const top = statement.getBoundingClientRect().top;
-      const lit = stillness ? words.length : Math.round(words.length * (window.innerHeight - top) / (window.innerHeight * 0.7));
-      words.forEach((span, i) => span.classList.toggle("dim", i >= lit));
+    const clamp = (value) => Math.min(1, Math.max(0, value));
+    const blocks = [...authScreen.querySelectorAll("[data-scroll]")];
+    const cards = [...authScreen.querySelectorAll(".card")];
+    const bars = [...document.querySelectorAll("#bars i")];
+    const counters = [...authScreen.querySelectorAll("[data-count]")];
+
+    // Headline letters rise one after another on load.
+    if (motion) {
+      authScreen.classList.add("motion");
+      let n = 0;
+      authScreen.querySelectorAll(".auth-headline .line").forEach((line) => {
+        line.replaceChildren(...[...line.textContent].map((letter) => {
+          const ch = document.createElement("span");
+          ch.className = "ch";
+          ch.style.setProperty("--i", n++);
+          ch.textContent = letter === " " ? "\u00a0" : letter;
+          return ch;
+        }));
+      });
     }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    onScroll();
+
+    // Front card faces you; earlier ones tip up and away, later ones wait behind.
+    function moveDeck(p) {
+      const at = p * (cards.length - 1);
+      cards.forEach((card, i) => {
+        const d = i - at;   // 0 = in front, negative = gone, positive = waiting
+        card.style.transform = d < 0
+          ? "translateY(" + d * 120 + "%) rotateX(" + d * -55 + "deg) rotateZ(" + d * 8 + "deg)"
+          : "translateZ(" + d * -220 + "px) translateY(" + d * 46 + "px) rotateX(" + d * 4 + "deg)";
+        card.style.zIndex = String(cards.length - i);
+        card.style.visibility = d < -0.98 ? "hidden" : "visible";
+      });
+      bars.forEach((bar, i) => {
+        const wave = Math.abs(Math.sin(i * 0.55 + p * 22) * Math.sin(i * 0.17 - p * 9));
+        bar.style.transform = "scaleY(" + (0.08 + wave * 0.92) + ")";
+      });
+    }
+
+    let scrollFrame = 0;
+    function drawScroll() {
+      scrollFrame = 0;
+      if (!authScreen.classList.contains("visible")) return;
+      const view = window.innerHeight;
+      const max = document.documentElement.scrollHeight - view;
+      scrollLine.style.transform = "scaleX(" + (max > 0 ? window.scrollY / max : 0) + ")";
+      if (!motion) return;
+      hero.style.setProperty("--p", clamp(window.scrollY / hero.offsetHeight).toFixed(4));
+      for (const block of blocks) {
+        const rect = block.getBoundingClientRect();
+        const kind = block.dataset.scroll;
+        const p = kind === "pin" ? clamp(-rect.top / (rect.height - view))
+          : kind === "enter" ? clamp((view - rect.top) / Math.min(view * 0.55, rect.height + 40))
+          : clamp((view - rect.top) / (view + rect.height));
+        block.style.setProperty("--p", p.toFixed(4));
+        if (block.classList.contains("deck-scroll")) moveDeck(p);
+        if (block.classList.contains("say-scroll")) {
+          const lit = Math.round(words.length * clamp(p * 1.25));
+          words.forEach((span, i) => span.classList.toggle("dim", i >= lit));
+        }
+        if (block.classList.contains("tiles")) {
+          counters.forEach((el) => { el.textContent = Math.round(Number(el.dataset.count) * p); });
+        }
+      }
+    }
+    function queueScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(drawScroll); }
+    window.addEventListener("scroll", queueScroll, { passive: true });
+    window.addEventListener("resize", queueScroll);
+    drawScroll();
 
     initMagnetic();
     hydrateAvatars(document);
