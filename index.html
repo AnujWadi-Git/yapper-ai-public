@@ -167,19 +167,22 @@
     @keyframes toast-out { to { transform: translateY(8px); opacity: 0; } }
 
     /* ---------- Auth ---------- */
-    .auth-screen { display: none; min-height: 100dvh; padding: var(--s6) var(--s5); }
-    .auth-screen.visible { display: grid; justify-items: center; align-content: start; gap: var(--s8); }
-    .auth-screen .auth-column { min-height: calc(100dvh - 2 * var(--s6)); align-content: center; }
-    .about { width: min(600px, 100%); display: grid; gap: var(--s3); border-top: 1px solid var(--line); padding-top: var(--s7); }
-    .about h2 { font-family: var(--display); font-weight: 400; font-size: clamp(32px, 6vw, 48px); line-height: 1; letter-spacing: .02em; }
-    .about h3 { font-size: var(--t-body); line-height: 24px; margin-top: var(--s4); }
-    .about p { color: var(--muted); line-height: 24px; }
-    .auth-column { width: min(400px, 100%); display: grid; gap: var(--s4); justify-items: center; text-align: center; }
+    .auth-screen { display: none; min-height: 100dvh; }
+    .auth-screen.visible { display: block; }
+    .scroll-line { position: fixed; top: 0; left: 0; z-index: 20; height: 2px; width: 100%; background: var(--text); transform-origin: left; transform: scaleX(0); }
+    .top-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: var(--s4) var(--s5); }
+    .top-bar a { justify-self: end; }
+    .top-bar a { font-size: var(--t-body-sm); color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+    .hero { position: relative; min-height: 100dvh; display: grid; grid-template-columns: 1.3fr 0.7fr; align-items: end; gap: var(--s7); padding: 128px var(--s5) var(--s7); overflow: hidden; isolation: isolate; }
+    .hero:has(.auth-card:not([hidden])) { align-items: center; }
+    .wall { position: absolute; inset: 0; z-index: -1; columns: 4 240px; column-gap: var(--s7); padding: 72px var(--s5) 0; font: var(--t-caption)/22px ui-monospace, "SF Mono", Menlo, monospace; color: rgba(255,255,255,.09); user-select: none; overflow: hidden; }
     .wordmark { font-family: var(--display); font-size: var(--t-wordmark); line-height: 32px; letter-spacing: .06em; display: flex; align-items: center; gap: var(--s3); }
-    .auth-headline { font-family: var(--display); font-weight: 400; font-size: clamp(56px, 12vw, 88px); line-height: .92; letter-spacing: .01em; }
-    .auth-sub { line-height: 24px; color: var(--muted); max-width: 34ch; }
-    .auth-providers { width: 100%; display: grid; gap: var(--s3); margin-top: var(--s3); }
-    .auth-providers .btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--s3); text-decoration: none; }
+    .auth-headline { font-family: var(--display); font-weight: 400; font-size: clamp(88px, 17vw, 280px); line-height: .84; letter-spacing: .005em; }
+    .auth-sub { font-size: var(--t-title); line-height: 28px; color: var(--muted); max-width: 34ch; margin-top: var(--s5); }
+    .auth-column { display: grid; gap: var(--s4); justify-items: center; width: min(400px, 100%); justify-self: end; }
+    .auth-providers { width: 100%; display: grid; gap: var(--s3); }
+    .auth-providers .btn { background-color: var(--bg); width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--s3); text-decoration: none; }
+    .auth-providers .btn-primary { background-color: var(--text); }
     .auth-providers .btn:disabled { color: var(--muted); cursor: default; transform: none; }
     .tag { font-size: var(--t-caption); line-height: 16px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 var(--s2); }
     .auth-card { width: 100%; text-align: left; }
@@ -193,6 +196,23 @@
     .auth-tab { position: relative; z-index: 1; min-height: 40px; font-size: var(--t-body-sm); line-height: 20px; font-weight: 500; color: var(--muted); transition: color var(--base) var(--ease); }
     .auth-tab[aria-selected="true"] { color: var(--text); }
     .auth-card h2 { font-size: var(--t-heading); line-height: 36px; font-weight: 600; letter-spacing: -.01em; }
+    .statement { max-width: 1200px; margin: 0 auto; padding: 120px var(--s5); font-family: var(--display); font-size: clamp(40px, 6.5vw, 96px); line-height: 1.02; letter-spacing: .005em; }
+    .statement span { color: var(--text); transition: color var(--base) var(--ease); }
+    .statement span.dim { color: rgba(255,255,255,.16); }
+    .tiles { max-width: 1200px; margin: 0 auto; padding: 0 var(--s5); display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+    .tile { background: var(--surface); padding: var(--s5); display: grid; gap: var(--s7); align-content: space-between; }
+    .tile strong { font-family: var(--display); font-weight: 400; font-size: clamp(96px, 15vw, 200px); line-height: .8; }
+    .tile p { font: var(--t-body-sm)/20px ui-monospace, "SF Mono", Menlo, monospace; text-transform: uppercase; color: var(--muted); max-width: 26ch; }
+    .about { max-width: 1200px; margin: 0 auto; padding: 120px var(--s5) var(--s8); display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s6) var(--s7); }
+    .about h2 { grid-column: 1 / -1; font-family: var(--display); font-weight: 400; font-size: clamp(64px, 11vw, 168px); line-height: .88; }
+    .about h3 { font-size: var(--t-title); line-height: 28px; margin-bottom: var(--s2); }
+    .about p { color: var(--muted); line-height: 24px; max-width: 48ch; }
+    .about div { border-top: 1px solid var(--line-strong); padding-top: var(--s4); }
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; align-content: end; gap: var(--s6); }
+      .auth-column { justify-self: stretch; width: 100%; }
+      .tiles, .about { grid-template-columns: 1fr; }
+    }
     .field { display: grid; gap: var(--s2); }
     .field label { font-size: var(--t-body-sm); line-height: 20px; color: var(--muted); }
     .field input { width: 100%; min-height: 44px; padding: 0 var(--s3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r1); outline: none;
@@ -408,11 +428,15 @@
 
   <!-- Auth: shown until a session cookie is confirmed -->
   <section id="authScreen" class="auth-screen visible">
-    <div class="auth-column">
-      <div class="avatar lg happy live" data-avatar></div>
-      <div class="wordmark">Yapper</div>
-      <h1 class="auth-headline">Ask it out loud.</h1>
-      <p class="auth-sub">Yapper answers by voice. It checks the real weather, news and exchange rates instead of guessing.</p>
+    <div id="scrollLine" class="scroll-line" aria-hidden="true"></div>
+    <header class="top-bar"><div class="wordmark">Yapper</div><div class="avatar md happy live" data-avatar></div><a href="/privacy">Privacy</a></header>
+    <div class="hero">
+      <div id="wall" class="wall" aria-hidden="true"></div>
+      <div>
+        <h1 class="auth-headline">Ask it<br>out loud.</h1>
+        <p class="auth-sub">A free voice assistant. It checks the real weather, news and exchange rates instead of guessing.</p>
+      </div>
+      <div class="auth-column">
       <div class="auth-providers">
         <a id="googleButton" class="btn btn-primary" href="/auth/google/start">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.2 10.2v3.9h5.5c-.25 1.4-1.7 4.1-5.5 4.1a6.2 6.2 0 0 1 0-12.4c1.9 0 3.2.8 3.9 1.5l2.7-2.6C17.1 3.1 14.9 2 12.2 2a10 10 0 1 0 0 20c5.8 0 9.6-4 9.6-9.8 0-.7-.07-1.3-.17-2z"/></svg>
@@ -450,19 +474,20 @@
         <button id="authSubmit" class="btn btn-primary btn-progress" type="button"><span class="label" id="authSubmitLabel">Log in</span></button>
       </div>
     </div>
+    </div>
 
+    <p id="statement" class="statement">Yapper looks it up before it opens its mouth. Then it says the answer out loud, short and plain, the way a person would.</p>
+    <div class="tiles">
+      <div class="tile"><strong>6</strong><p>Live tools: weather, news, Wikipedia, currency, calculator, clock</p></div>
+      <div class="tile"><strong>20</strong><p>Messages a day on every account, at no cost</p></div>
+      <div class="tile"><strong>0</strong><p>Dollars. There is no paid plan and no card to enter</p></div>
+    </div>
     <div class="about">
-      <h2>A voice assistant that looks things up</h2>
-      <p>Ask Yapper about the weather in your city, today's top tech stories, a currency conversion or a topic you want explained. It checks a live source where it can, then answers in short spoken sentences.</p>
-      <h3>Is Yapper free?</h3>
-      <p>Yes. There is no paid plan. Each account can send 20 messages a day.</p>
-      <h3>Can I talk to it instead of typing?</h3>
-      <p>Yes. Voice mode listens, answers out loud and then listens again. It needs a microphone and a browser with speech recognition, such as Chrome or Safari.</p>
-      <h3>Where do its answers come from?</h3>
-      <p>For weather, news, exchange rates, sums, the time and Wikipedia facts, Yapper calls a live source first. Other answers come from the AI model, which can be wrong.</p>
-      <h3>Do I need to give a phone number?</h3>
-      <p>No. It is optional and in beta testing.</p>
-      <p><a href="/privacy">Privacy</a></p>
+      <h2>Good to know</h2>
+      <div><h3>Is Yapper free?</h3><p>Yes. There is no paid plan. Each account can send 20 messages a day.</p></div>
+      <div><h3>Can I talk instead of typing?</h3><p>Yes. Voice mode listens, answers out loud and listens again. It needs a microphone and a browser with speech recognition, such as Chrome or Safari.</p></div>
+      <div><h3>Where do answers come from?</h3><p>For weather, news, exchange rates, sums, the time and Wikipedia facts, Yapper calls a live source first. Other answers come from the AI model, which can be wrong.</p></div>
+      <div><h3>Do I need a phone number?</h3><p>No. It is optional and in beta testing.</p></div>
     </div>
   </section>
 
@@ -1814,6 +1839,31 @@
         bootBanner.hidden = false;
       }
     }
+
+    // Faint wall of example questions behind the headline (built here so it isn't read as page text).
+    const WALL = ["will it rain tomorrow", "what's 250 dollars in rupees", "top tech stories today", "explain RAG in two sentences", "what time is it in Tokyo", "who was Ada Lovelace", "is it jacket weather", "18 percent of 64"];
+    document.getElementById("wall").textContent = Array.from({ length: 160 }, (_, i) => WALL[(i * 5 + (i >> 3)) % WALL.length]).join("  /  ");
+
+    // The statement lights up word by word as it scrolls into view; a thin line shows how far down you are.
+    const statement = document.getElementById("statement");
+    const scrollLine = document.getElementById("scrollLine");
+    const stillness = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const words = statement.textContent.trim().split(/\s+/).map((word) => {
+      const span = document.createElement("span");
+      span.textContent = word + " ";
+      return span;
+    });
+    statement.replaceChildren(...words);
+    function onScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      scrollLine.style.transform = "scaleX(" + (max > 0 ? window.scrollY / max : 0) + ")";
+      const top = statement.getBoundingClientRect().top;
+      const lit = stillness ? words.length : Math.round(words.length * (window.innerHeight - top) / (window.innerHeight * 0.7));
+      words.forEach((span, i) => span.classList.toggle("dim", i >= lit));
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    onScroll();
 
     initMagnetic();
     hydrateAvatars(document);

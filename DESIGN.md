@@ -119,3 +119,7 @@ value or easing curve, and check the result in a real browser at desktop and 375
 ## The face
 
 One moving face per screen, at the top (front page, chat, voice mode). It breathes, blinks, follows the cursor, thinks, listens and talks. No other faces anywhere.
+
+## Front page
+
+Layout ideas from MotionSites' free "Fiverooms" page, in our colors, type and words: a very large left-aligned headline over a faint wall of example questions, a statement that lights up on scroll, three number tiles, then questions in two columns. No accent color.
