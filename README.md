@@ -161,7 +161,7 @@ client-side, no server involvement or rate limit regardless of traffic.
 ## Frontend notes
 
 `index.html` is a single-page app now: an auth screen (login/signup toggle)
-gates a chat screen (conversation sidebar + chat + avatar), switching on
+gates a chat screen (conversation sidebar + chat + sound-wave mark), switching on
 whether `GET /auth/me` succeeds on load. All `fetch` calls use
 `credentials: "same-origin"` so the session cookie rides along automatically
 -- no manual token handling in JS, consistent with keeping the JWT out of

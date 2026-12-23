@@ -6,7 +6,7 @@ It exists so the UI stays consistent and does not drift back to generic "AI app"
 ## Idea
 
 Yapper is a voice assistant. The page should feel like a quiet, well-made tool: black and white, flat,
-confident type, and almost no decoration. The only color on the page is the avatar, because the avatar is
+confident type, and almost no decoration. There is no color on the page; the sound-wave mark is
 the character. Everything else earns its place by helping someone ask a question or hear the answer.
 
 ## Rules that keep it from looking AI-made
@@ -26,7 +26,7 @@ instead of guessing.") not what it "empowers".
 
 ## Tokens
 
-### Color (black and white only; the avatar is the single exception)
+### Color (black and white only)
 
 | Token | Value | Use |
 |---|---|---|
@@ -88,7 +88,6 @@ Everything is disabled or reduced under `prefers-reduced-motion`.
 - **Origin-aware menu:** the chat menu grows from the button that opened it.
 - **Search expand:** the sidebar search icon unrolls into a field.
 - **Rolling counter:** "messages left today" digits roll when the number changes.
-- **Avatar eyes follow the cursor** and the head tilts slightly.
 
 ## Components
 
@@ -116,9 +115,9 @@ placeholder or lorem text; keyboard focus always visible.
 When editing the UI: read this file first, reuse the tokens above, do not introduce a new color, font size, spacing
 value or easing curve, and check the result in a real browser at desktop and 375px widths before pushing.
 
-## The face
+## The mark
 
-One moving face per screen, at the top (front page, chat, voice mode). It stays fixed in place; only its eyeballs move. It thinks, listens and talks. No other faces anywhere.
+One set of sound-wave bars per screen, at the top (front page, chat, voice mode). Still at rest.
 
 ## Front page
 
@@ -126,10 +125,4 @@ Layout ideas from MotionSites' free "Fiverooms" page, in our colors, type and wo
 
 ## Logo
 
-A golden retriever head, transparent background (`logo/`). The app layers that art so the eyes follow the cursor, the ears flap when it talks, it blinks, and it barks on request or when tapped. It is the one colored thing in the interface.
-
-No looping zoom or breathing on the dog or the mic.
-
-The dog never moves, tilts or zooms as a whole, and nothing on it moves while idle except the eyeballs following the cursor. Ears and jaw move only while it talks or barks.
-
-The eyes keep the art's soft brown look: no whites. Only the iris and glint shift a few percent.
+Eleven white sound-wave bars (`logo/`, on a near-black tile). In the app they stay still until someone speaks: they move while Yapper talks, while the person talks into the mic, and jump when asked to bark. No character or face anywhere.
