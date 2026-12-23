@@ -133,6 +133,11 @@
     .dg-jaw { clip-path: polygon(42.19% 62.79%, 45.90% 61.91%, 50.00% 60.55%, 54.20% 61.91%, 57.81% 62.79%, 56.45% 65.62%, 53.22% 67.38%, 50.00% 67.87%, 46.68% 67.38%, 43.55% 65.62%); }
     .dog .dg-mouth { inset: auto; left: 43%; width: 14%; top: 61.6%; height: 8%; background: #3a1c14; border-radius: 30% 30% 50% 50%; transform: scaleY(0); transform-origin: top; overflow: hidden; }
     .dg-mouth::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -10%; height: 58%; border-radius: 50% 50% 45% 45%; background: #e06d78; }
+    .dog .dg-eye { inset: auto; top: 33.3%; width: 5.6%; height: 5.6%; border-radius: 50%; background: #f7ead7; border: 1px solid #3a241c; overflow: hidden; }
+    .dg-eye.l { left: 36.1%; } .dg-eye.r { left: 58.1%; }
+    .dg-eye b { position: absolute; left: 14%; top: 14%; width: 72%; height: 72%; border-radius: 50%;
+      background: radial-gradient(circle at 64% 32%, #fff 0 13%, transparent 15%), radial-gradient(circle, #2a1712 0 44%, #7a4526 46% 100%);
+      translate: calc(var(--lx) * 24%) calc(var(--ly) * 22%); }
     .dog .dg-lid { inset: auto; top: 33%; width: 8.8%; height: 6.4%; background: #f0be76; border-bottom: 2px solid #3a241c; border-radius: 40% 40% 50% 50%; transform: scaleY(0); transform-origin: top; }
     .dg-lid.l { left: 33.7%; } .dg-lid.r { left: 57.6%; }
     .avatar.live .dg-lid { animation: blink 5s infinite; }
@@ -161,7 +166,7 @@
     @keyframes bark-ear-r { 35% { transform: rotate(-17deg); } }
     @keyframes bark-jaw { 30%, 55% { transform: translateY(6%); } }
     @keyframes bark-mouth { 0%, 100% { transform: scaleY(0); } 30%, 55% { transform: scaleY(1.45); } }
-    @keyframes bark-head { 30% { transform: translateY(-7%) scale(1.07); } }
+    @keyframes bark-head { 30% { transform: translateY(-5%); } }
     .avatar.serious .dg-ear.l { transform: rotate(-5deg); } .avatar.serious .dg-ear.r { transform: rotate(5deg); }
     .avatar.excited .dg-mouth { transform: scaleY(.6); } .avatar.excited .dg-jaw { transform: translateY(2%); }
     .avatar.thinking .dg-ear.r { transform: rotate(-16deg); }
@@ -368,8 +373,6 @@
     .stage { display: grid; justify-items: center; padding: var(--s4) var(--s4) var(--s2); }
     .stage .avatar { --size: 72px; }
     .main-app:has(.welcome) .stage .avatar { --size: clamp(96px, 18vh, 148px); }
-    .avatar.live { animation: breathe 4.5s ease-in-out infinite; }
-    @keyframes breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.025); } }
     .main-app:has(.typing) .stage .dg-ear.r { transform: rotate(-16deg); }
     .main-app:has(.typing) .stage .avatar { rotate: -6deg; }
     .main-app:has(.mic-btn.listening) .stage .avatar { outline: 2px solid var(--text); outline-offset: var(--s2); }
@@ -420,14 +423,12 @@
     .voice-stage { flex: 1; display: grid; place-content: center; justify-items: center; gap: var(--s5); text-align: center; }
     .voice-stage .avatar.xl::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; border: 2px solid var(--text); opacity: 0; pointer-events: none; }
     .voice-stage[data-state="listening"] .avatar.xl::after { animation: listen-ring 1.6s var(--ease) infinite; }
-    @keyframes listen-ring { from { opacity: .7; transform: scale(.96); } to { opacity: 0; transform: scale(1.2); } }
+    @keyframes listen-ring { 0%, 100% { opacity: .2; } 50% { opacity: .7; } }
     .voice-mode-state { font-family: var(--display); font-size: clamp(40px, 8vw, var(--t-state)); line-height: 1; letter-spacing: .05em; text-transform: uppercase; }
     .voice-mode-hint { min-height: 24px; color: var(--muted); font-size: var(--t-body-sm); line-height: 24px; max-width: 36ch; }
     .voice-mode-mic { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--bg);
       transition: transform var(--fast) var(--ease); }
     .voice-mode-mic:active { transform: scale(.94); }
-    .voice-stage[data-state="listening"] ~ .voice-mode-mic { animation: mic-pulse 1.4s var(--ease) infinite; }
-    @keyframes mic-pulse { 50% { transform: scale(1.06); } }
 
     /* ---------- 404 ---------- */
     .not-found { display: none; min-height: 100dvh; padding: var(--s6) var(--s5); }
@@ -674,6 +675,7 @@
     const AVATAR_INNER =
       '<div class="dog" aria-hidden="true"><i class="dg-fill l"></i><i class="dg-fill r"></i><i class="dg-head"></i>' +
       '<i class="dg-ear l"></i><i class="dg-ear r"></i><i class="dg-mouth"></i><i class="dg-jaw"></i>' +
+      '<i class="dg-eye l"><b></b></i><i class="dg-eye r"><b></b></i>' +
       '<i class="dg-lid l"></i><i class="dg-lid r"></i></div>';
 
     // ---------- Barking: a short synthesized "woof woof" (no sound file) ----------
