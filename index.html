@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Yapper: an AI you can talk to</title>
-  <meta name="description" content="Ask a question by typing or by voice and Yapper answers out loud. It checks the real weather, news and exchange rates instead of guessing." />
+  <title>Yapper AI: a free voice assistant you can talk to</title>
+  <meta name="description" content="Yapper is a free AI voice assistant. Ask out loud or type, and it checks live weather, news, Wikipedia and exchange rates before it answers." />
+  <link rel="canonical" href="https://yapper-ai-public.onrender.com/" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Yapper AI", "url": "https://yapper-ai-public.onrender.com/", "description": "Yapper is a free AI voice assistant. Ask out loud or type, and it checks live weather, news, Wikipedia and exchange rates before it answers.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Web", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
   <meta name="theme-color" content="#0b0b0c" />
   <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Yapper: an AI you can talk to" />
+  <meta property="og:title" content="Yapper AI: a free voice assistant you can talk to" />
   <meta property="og:description" content="Ask by typing or by voice. Yapper answers out loud and checks real weather, news and exchange rates." />
   <meta property="og:url" content="https://yapper-ai-public.onrender.com/" />
   <meta name="twitter:card" content="summary" />
@@ -166,7 +168,12 @@
 
     /* ---------- Auth ---------- */
     .auth-screen { display: none; min-height: 100dvh; padding: var(--s6) var(--s5); }
-    .auth-screen.visible { display: grid; place-items: center; }
+    .auth-screen.visible { display: grid; justify-items: center; align-content: start; gap: var(--s8); }
+    .auth-screen .auth-column { min-height: calc(100dvh - 2 * var(--s6)); align-content: center; }
+    .about { width: min(600px, 100%); display: grid; gap: var(--s3); border-top: 1px solid var(--line); padding-top: var(--s7); }
+    .about h2 { font-family: var(--display); font-weight: 400; font-size: clamp(32px, 6vw, 48px); line-height: 1; letter-spacing: .02em; }
+    .about h3 { font-size: var(--t-body); line-height: 24px; margin-top: var(--s4); }
+    .about p { color: var(--muted); line-height: 24px; }
     .auth-column { width: min(400px, 100%); display: grid; gap: var(--s4); justify-items: center; text-align: center; }
     .wordmark { font-family: var(--display); font-size: var(--t-wordmark); line-height: 32px; letter-spacing: .06em; display: flex; align-items: center; gap: var(--s3); }
     .auth-headline { font-family: var(--display); font-weight: 400; font-size: clamp(56px, 12vw, 88px); line-height: .92; letter-spacing: .01em; }
@@ -400,7 +407,7 @@
   </section>
 
   <!-- Auth: shown until a session cookie is confirmed -->
-  <section id="authScreen" class="auth-screen">
+  <section id="authScreen" class="auth-screen visible">
     <div class="auth-column">
       <div class="avatar lg happy live" data-avatar></div>
       <div class="wordmark">Yapper</div>
@@ -442,6 +449,20 @@
         </div>
         <button id="authSubmit" class="btn btn-primary btn-progress" type="button"><span class="label" id="authSubmitLabel">Log in</span></button>
       </div>
+    </div>
+
+    <div class="about">
+      <h2>A voice assistant that looks things up</h2>
+      <p>Ask Yapper about the weather in your city, today's top tech stories, a currency conversion or a topic you want explained. It checks a live source where it can, then answers in short spoken sentences.</p>
+      <h3>Is Yapper free?</h3>
+      <p>Yes. There is no paid plan. Each account can send 20 messages a day.</p>
+      <h3>Can I talk to it instead of typing?</h3>
+      <p>Yes. Voice mode listens, answers out loud and then listens again. It needs a microphone and a browser with speech recognition, such as Chrome or Safari.</p>
+      <h3>Where do its answers come from?</h3>
+      <p>For weather, news, exchange rates, sums, the time and Wikipedia facts, Yapper calls a live source first. Other answers come from the AI model, which can be wrong.</p>
+      <h3>Do I need to give a phone number?</h3>
+      <p>No. It is optional and in beta testing.</p>
+      <p><a href="/privacy">Privacy</a></p>
     </div>
   </section>
 
@@ -1653,7 +1674,7 @@
       authHint.hidden = !signup;
       phoneField.hidden = !signup;
       authPassword.autocomplete = signup ? "new-password" : "current-password";
-      document.title = (signup ? "Sign up" : "Log in") + " | Yapper";
+      document.title = signup ? "Sign up | Yapper" : "Yapper AI: a free voice assistant you can talk to";
     }
 
     tabLogin.addEventListener("click", () => setAuthMode("login"));
@@ -1768,6 +1789,7 @@
 
     async function boot() {
       if (location.pathname !== "/") {
+        authScreen.classList.remove("visible");
         document.getElementById("notFound").classList.add("visible");
         document.title = "Page not found | Yapper";
         return;

@@ -66,7 +66,7 @@ app.include_router(google_auth.router)
 def _inline_hashes(tag: str) -> str:
     """CSP hashes for the page's inline <script>/<style> blocks, so those exact
     blocks are allowed without a blanket 'unsafe-inline'."""
-    html = (BASE_DIR / "index.html").read_text(encoding="utf-8")
+    html = "".join((BASE_DIR / name).read_text(encoding="utf-8") for name in ("index.html", "privacy.html"))
     hashes = []
     for match in re.finditer(rf"<{tag}[^>]*>(.*?)</{tag}>", html, re.S):
         digest = base64.b64encode(hashlib.sha256(match.group(1).encode("utf-8")).digest()).decode()
@@ -215,6 +215,26 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 @app.get("/")
 def home():
     return FileResponse(BASE_DIR / "index.html")
+
+
+SITE_URL = "https://yapper-ai-public.onrender.com"
+
+
+@app.get("/privacy")
+def privacy_page():
+    return FileResponse(BASE_DIR / "privacy.html")
+
+
+@app.get("/robots.txt")
+def robots():
+    return Response(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    urls = "".join(f"<url><loc>{SITE_URL}{path}</loc></url>" for path in ("/", "/privacy"))
+    body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return Response(body, media_type="application/xml")
 
 
 @app.get("/healthz")
