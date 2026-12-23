@@ -220,6 +220,11 @@ def home():
 SITE_URL = "https://yapper-ai-public.onrender.com"
 
 
+@app.get("/logo.png")
+def logo():
+    return FileResponse(BASE_DIR / "logo" / "yapper-logo-1024.png")
+
+
 @app.get("/privacy")
 def privacy_page():
     return FileResponse(BASE_DIR / "privacy.html")

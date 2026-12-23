@@ -123,3 +123,7 @@ One moving face per screen, at the top (front page, chat, voice mode). It breath
 ## Front page
 
 Layout ideas from MotionSites' free "Fiverooms" page, in our colors, type and words: a very large left-aligned headline over a faint wall of example questions, a statement that lights up on scroll, three number tiles, then questions in two columns. No accent color. Scroll drives the motion (headline split, pinned 3D card stack with a waveform, pinned word-lit statement, counting tiles, sliding outline type); with reduced motion everything is static. This overrides the earlier no-scroll-animation rule, for the front page only.
+
+## Logo
+
+A golden retriever head, transparent background (`logo/`). The app layers that art so the ears flap when it talks, it blinks, and it barks on request or when tapped. It is the one colored thing in the interface.
