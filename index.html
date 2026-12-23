@@ -177,6 +177,7 @@
     .tag { font-size: var(--t-caption); line-height: 16px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 var(--s2); }
     .auth-card { width: 100%; text-align: left; }
     .auth-card[hidden] { display: none; }
+    .field label .tag { margin-left: var(--s2); }
     .auth-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s6); display: grid; gap: var(--s4); }
     .auth-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: var(--s1); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r1); }
     .auth-pill { position: absolute; top: var(--s1); bottom: var(--s1); left: var(--s1); width: calc(50% - var(--s1)); background: var(--surface-2); border-radius: 6px;
@@ -434,6 +435,11 @@
           <input id="authPassword" type="password" autocomplete="current-password" />
           <div id="authHint" class="field-hint" hidden>At least 8 characters.</div>
         </div>
+        <div id="phoneField" class="field" hidden>
+          <label for="authPhone">Phone number (optional)<span class="tag">Beta</span></label>
+          <input id="authPhone" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" />
+          <div class="field-hint">Beta testing: we save it, but don't text you or use it to log in yet.</div>
+        </div>
         <button id="authSubmit" class="btn btn-primary btn-progress" type="button"><span class="label" id="authSubmitLabel">Log in</span></button>
       </div>
     </div>
@@ -529,6 +535,8 @@
     const authError = document.getElementById("authError");
     const authEmail = document.getElementById("authEmail");
     const authPassword = document.getElementById("authPassword");
+    const authPhone = document.getElementById("authPhone");
+    const phoneField = document.getElementById("phoneField");
     const authCard = document.getElementById("authCard");
     const emailButton = document.getElementById("emailButton");
     const authSubmit = document.getElementById("authSubmit");
@@ -1643,6 +1651,7 @@
       authTitle.textContent = signup ? "Create your account" : "Log in";
       authSubmitLabel.textContent = signup ? "Create account" : "Log in";
       authHint.hidden = !signup;
+      phoneField.hidden = !signup;
       authPassword.autocomplete = signup ? "new-password" : "current-password";
       document.title = (signup ? "Sign up" : "Log in") + " | Yapper";
     }
@@ -1671,7 +1680,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify(wasSignup ? { email, password, phone: authPhone.value.trim() } : { email, password })
         });
         const data = await response.json();
 
@@ -1686,6 +1695,7 @@
         }
 
         authPassword.value = "";
+        authPhone.value = "";
         await enterApp(data.email);
         if (wasSignup) toast("Account created. Welcome to Yapper.");
       } catch (error) {
@@ -1713,6 +1723,7 @@
     };
 
     authSubmit.addEventListener("click", submitAuth);
+    authPhone.addEventListener("keydown", (event) => { if (event.key === "Enter") submitAuth(); });
     authEmail.addEventListener("keydown", (event) => { if (event.key === "Enter") authPassword.focus(); });
     authPassword.addEventListener("keydown", (event) => {
       if (event.key === "Enter") submitAuth();

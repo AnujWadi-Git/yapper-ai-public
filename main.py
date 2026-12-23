@@ -150,6 +150,18 @@ class MessageOut(BaseModel):
 class SignupRequest(BaseModel):
     email: EmailStr
     password: str
+    phone: str | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def phone_digits(cls, value: str | None) -> str | None:
+        cleaned = re.sub(r"[\s().-]", "", value or "")
+        if not cleaned:
+            return None
+        if not re.fullmatch(r"\+?\d{7,15}", cleaned):
+            raise ValueError("Enter a phone number with 7 to 15 digits, or leave it empty.")
+        return cleaned
+
     @field_validator("password")
     @classmethod
     def password_min_length(cls, value: str) -> str:
@@ -274,7 +286,7 @@ async def signup(
     if existing:
         raise signup_failed
 
-    user = User(email=email, password_hash=auth.hash_password(payload.password))
+    user = User(email=email, password_hash=auth.hash_password(payload.password), phone=payload.phone)
     db.add(user)
     try:
         await db.commit()
