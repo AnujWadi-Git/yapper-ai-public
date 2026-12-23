@@ -133,11 +133,12 @@
     .dg-jaw { clip-path: polygon(42.19% 62.79%, 45.90% 61.91%, 50.00% 60.55%, 54.20% 61.91%, 57.81% 62.79%, 56.45% 65.62%, 53.22% 67.38%, 50.00% 67.87%, 46.68% 67.38%, 43.55% 65.62%); }
     .dog .dg-mouth { inset: auto; left: 43%; width: 14%; top: 61.6%; height: 8%; background: #3a1c14; border-radius: 30% 30% 50% 50%; transform: scaleY(0); transform-origin: top; overflow: hidden; }
     .dg-mouth::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -10%; height: 58%; border-radius: 50% 50% 45% 45%; background: #e06d78; }
-    .dog .dg-eye { inset: auto; top: 33.3%; width: 5.6%; height: 5.6%; border-radius: 50%; background: #f7ead7; border: 1px solid #3a241c; overflow: hidden; }
-    .dg-eye.l { left: 36.1%; } .dg-eye.r { left: 58.1%; }
-    .dg-eye b { position: absolute; left: 14%; top: 14%; width: 72%; height: 72%; border-radius: 50%;
-      background: radial-gradient(circle at 64% 32%, #fff 0 13%, transparent 15%), radial-gradient(circle, #2a1712 0 44%, #7a4526 46% 100%);
-      translate: calc(var(--lx) * 24%) calc(var(--ly) * 22%); }
+    /* the art's own eyes: only the brown iris and its glint shift, a little, toward the cursor */
+    .dog .dg-eye { inset: auto; top: 33.85%; width: 4.5%; height: 4.5%; border-radius: 50%; background: #5a3020; overflow: hidden; }
+    .dg-eye.l { left: 36.6%; } .dg-eye.r { left: 58.65%; }
+    .dg-eye b { position: absolute; inset: 0; border-radius: 50%;
+      background: radial-gradient(circle at 65% 27%, #fff 0 10%, transparent 12%), radial-gradient(circle closest-side, #2b1a14 0 54%, #7a4428 58% 86%, #5a3020 100%);
+      translate: calc(var(--lx) * 11%) calc(var(--ly) * 9%); }
     .dog .dg-lid { inset: auto; top: 33%; width: 8.8%; height: 6.4%; background: #f0be76; border-bottom: 2px solid #3a241c; border-radius: 40% 40% 50% 50%; transform: scaleY(0); transform-origin: top; }
     .dg-lid.l { left: 33.7%; } .dg-lid.r { left: 57.6%; }
     .avatar.speaking .dg-ear.l { animation: flap-l 420ms ease-in-out infinite; }

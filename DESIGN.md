@@ -131,3 +131,5 @@ A golden retriever head, transparent background (`logo/`). The app layers that a
 No looping zoom or breathing on the dog or the mic.
 
 The dog never moves, tilts or zooms as a whole, and nothing on it moves while idle except the eyeballs following the cursor. Ears and jaw move only while it talks or barks.
+
+The eyes keep the art's soft brown look: no whites. Only the iris and glint shift a few percent.
